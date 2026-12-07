@@ -8,11 +8,7 @@ werkzeug==3.0.1
 pymongo==4.6.0
 
 # LLM and AI
-gpt4all>=2.8.0
-sentence-transformers>=3.0.0
-
-# Vector Database and Search
-faiss-cpu>=1.8.0
+gpt4all==0.1.7
 
 # Scientific Computing
 numpy>=2.0.0
@@ -25,3 +21,4 @@ opencv-python
 # Utilities
 python-dotenv
 requests
+huggingface-hub==0.25.2

@@ -1,14 +1,29 @@
+import sys
+
+# Windows consoles often default to a legacy code page (cp1252/cp437), which
+# makes the startup log lines with emoji crash before the server can bind.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 import uuid
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import pickle
 import time
 import os
+from pathlib import Path
 from werkzeug.utils import secure_filename
 from pymongo import MongoClient
 from bson import ObjectId
 from datetime import datetime
 import json
+import csv
+import collections
+import statistics
+import copy
 
 #-------------------- MODELS --------------------
 from flask import Flask
@@ -23,7 +38,9 @@ CORS(app, resources={r"/*": {"origins": "*"}},
      allow_headers=["Content-Type", "Authorization"])
 
 # Replace PASSWORD with the postgres password you set in pgAdmin
-app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://postgres:shibani@localhost:5432/schemes_users'
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get(
+    "CIP_DATABASE_URL", "postgresql://postgres:shibani@localhost:5432/schemes_users"
+)
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db = SQLAlchemy(app)
@@ -40,15 +57,49 @@ class User(db.Model):
     created_at = db.Column(db.DateTime, server_default=db.func.now())
     updated_at = db.Column(db.DateTime, server_default=db.func.now(), onupdate=db.func.now())
 
+
+class EvidenceWorkflow(db.Model):
+    __tablename__ = "evidence_workflows"
+
+    id = db.Column(db.Integer, primary_key=True)
+    workflow_id = db.Column(db.String(36), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    status = db.Column(db.String(40), nullable=False)
+    state_json = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
+    updated_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now(), onupdate=db.func.now())
+
+
+class EvidenceEvent(db.Model):
+    __tablename__ = "evidence_events"
+
+    id = db.Column(db.Integer, primary_key=True)
+    workflow_id = db.Column(db.String(36), db.ForeignKey("evidence_workflows.workflow_id"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    event_type = db.Column(db.String(60), nullable=False)
+    event_json = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now(), index=True)
+
 # -------------------- IMPORT AGENTS --------------------
 import sys
-sys.path.append("..")
+from pathlib import Path as _Path
+# Ensure project root is on sys.path so local packages (llm, agents) import reliably
+project_root = str(_Path(__file__).resolve().parent.parent)
+if project_root not in sys.path:
+    sys.path.append(project_root)
 
 from llm.local_llm import LocalLLM
 from agents.policy_retriever_agent import PolicyRetrieverAgent
 from agents.eligibility_agent import EligibilityAgent
 from agents.document_validation_agent import DocumentValidationAgent
 from agents.pathway_generation_agent import PathwayGenerationAgent
+from agents.rule_normalizer import normalize_benchmark_rules
+from agents.evidence_reconciliation import (
+    assess_decision_relevance,
+    extract_structured_evidence,
+    reconcile_profile_evidence,
+)
+from agents.adaptive_orchestrator import AdaptiveEvidenceOrchestrator
 
 # -------------------- TESSERACT AUTO-DETECTION --------------------
 import pytesseract
@@ -91,6 +142,10 @@ doc_agent = None
 pathway_agent = None
 schemes_collection = None
 AGENTS_READY = False
+workflow_controller = None
+M1_TABLES_READY = False
+# In-memory IndiaWelfare-606 records for EligibilityAgent
+india_welfare_records = []
 
 
 # -------------------- HELPERS --------------------
@@ -112,10 +167,205 @@ def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+# -------------------- BENCHMARK DATA LOADING --------------------
+def load_benchmark_schemes():
+    """Download IndiaWelfare-606 from HuggingFace, load benchmark schemes into MongoDB
+       and populate in-memory `india_welfare_records` for the eligibility agent."""
+    global india_welfare_records
+    india_welfare_records = []
+    try:
+        client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
+        db = client["policy_db"]
+        schemes_collection = db["schemes"]
+        
+        # If DB already has benchmark data, populate in-memory list and return
+        benchmark_count = schemes_collection.count_documents({"is_benchmark": True})
+        if benchmark_count > 0:
+            print(f"✅ Benchmark data already loaded in MongoDB ({benchmark_count} schemes)")
+            for doc in schemes_collection.find({"is_benchmark": True}):
+                india_welfare_records.append(doc)
+            return True
+        
+        print("📥 Downloading IndiaWelfare-606 benchmark dataset from HuggingFace...")
+        from huggingface_hub import snapshot_download
+
+        data_root = Path(__file__).resolve().parent.parent / "IW606-related" / "backend" / "data" / "IndiaWelfare-606"
+        snapshot_download(
+            repo_id="sudhaksmanian/IndiaWelfare-606",
+            repo_type="dataset",
+            local_dir=str(data_root),
+            local_dir_use_symlinks=False,
+        )
+
+        def extract_records(obj):
+            if isinstance(obj, list):
+                return obj
+            if isinstance(obj, dict):
+                for key in ("schemes", "data", "records", "items", "examples", "train"):
+                    value = obj.get(key)
+                    if isinstance(value, list):
+                        return value
+                return [obj]
+            return []
+
+        def load_json_records(path):
+            with open(path, "r", encoding="utf-8") as f:
+                payload = json.load(f)
+            return extract_records(payload)
+
+        def load_csv_records(path):
+            with open(path, "r", encoding="utf-8-sig", newline="") as f:
+                return list(csv.DictReader(f))
+
+        candidate_files = []
+        for pattern in ("**/schemes.json", "**/schemes.csv", "**/*scheme*.json", "**/*scheme*.csv"):
+            candidate_files.extend(data_root.glob(pattern))
+
+        candidate_files = [p for p in candidate_files if p.is_file()]
+        if not candidate_files:
+            raise FileNotFoundError(f"No scheme file found in {data_root}")
+
+        inserted = 0
+        seen_ids = set()
+        for file_path in sorted(candidate_files):
+            if file_path.suffix.lower() == ".json":
+                records = load_json_records(file_path)
+            elif file_path.suffix.lower() == ".csv":
+                records = load_csv_records(file_path)
+            else:
+                continue
+
+            print(f"   📄 Loading {len(records)} records from {file_path.relative_to(data_root)}")
+            for idx, record in enumerate(records):
+                if not isinstance(record, dict):
+                    continue
+
+                benchmark_id = str(
+                    record.get("id")
+                    or record.get("scheme_id")
+                    or record.get("benchmark_id")
+                    or f"{file_path.stem}_{idx}"
+                )
+                if benchmark_id in seen_ids:
+                    continue
+                seen_ids.add(benchmark_id)
+
+                scheme_doc = {
+                    "benchmark_id": benchmark_id,
+                    "scheme_name": record.get("scheme_name") or record.get("name") or record.get("title") or "",
+                    "description": record.get("description") or record.get("scheme_description") or "",
+                    "eligibility_text": record.get("eligibility_text") or record.get("eligibility") or record.get("eligibility_criteria") or "",
+                    "eligibility_rules_json": record.get("eligibility_rules_json") or record.get("eligibility_rules") or record.get("rules") or "",
+                    "documents_required_text": record.get("documents_required_text") or record.get("documents_required") or record.get("documents") or "",
+                    "benefits_text": record.get("benefits_text") or record.get("benefits") or record.get("benefit") or "",
+                    "state": record.get("state") or record.get("states") or "",
+                    "category": record.get("category") or record.get("sector") or "",
+                    "is_benchmark": True,
+                    "source": "IndiaWelfare-606",
+                    "source_file": str(file_path.relative_to(data_root)),
+                    "loaded_at": datetime.utcnow(),
+                    "raw_record": record,
+                }
+                
+                # Phase 2: Normalize eligibility rules if present
+                eligibility_rules = scheme_doc.get("eligibility_rules_json")
+                if eligibility_rules:
+                    try:
+                        # Parse if it's a string
+                        if isinstance(eligibility_rules, str):
+                            eligibility_rules = json.loads(eligibility_rules) if eligibility_rules.strip() else []
+                        
+                        # Normalize to canonical format
+                        if isinstance(eligibility_rules, list) and len(eligibility_rules) > 0:
+                            canonical_rules = normalize_benchmark_rules(
+                                eligibility_rules,
+                                scheme_id=benchmark_id,
+                                scheme_name=scheme_doc.get("scheme_name", ""),
+                                source="IndiaWelfare-606"
+                            )
+                            scheme_doc["canonical_rules"] = canonical_rules
+                    except Exception as e:
+                        # If normalization fails, just skip it (don't break loading)
+                        pass
+
+                schemes_collection.update_one(
+                    {"benchmark_id": scheme_doc["benchmark_id"]},
+                    {"$set": scheme_doc},
+                    upsert=True,
+                )
+                india_welfare_records.append(scheme_doc)
+                inserted += 1
+
+        schemes_collection.create_index("benchmark_id", unique=True)
+        schemes_collection.create_index("scheme_name")
+        schemes_collection.create_index("state")
+        schemes_collection.create_index("is_benchmark")
+
+        print(f"✅ Loaded {inserted} benchmark schemes into MongoDB and in-memory from HuggingFace")
+        return inserted > 0
+        
+    except Exception as e:
+        print(f"⚠️  Warning: Could not load benchmark data: {str(e)[:150]}")
+        return False
+
+
+# -------------------- DATASET QUALITY EVALUATION --------------------
+def evaluate_dataset_quality(records):
+    """Return simple quality metrics for IndiaWelfare-606 records (list of dicts)."""
+    if not records:
+        return {"records": 0}
+
+    total = len(records)
+    key_fields = ["scheme_name", "eligibility_text", "eligibility_rules_json", "documents_required_text", "state", "category"]
+    missing_counts = {k: 0 for k in key_fields}
+    bench_ids = set()
+    elig_text_lengths = []
+    state_counter = collections.Counter()
+    category_counter = collections.Counter()
+    rules_present = 0
+
+    for r in records:
+        bench_ids.add(r.get("benchmark_id") or r.get("scheme_id") or r.get("_id"))
+        for k in key_fields:
+            v = r.get(k, "") if isinstance(r, dict) else ""
+            if v is None or (isinstance(v, str) and v.strip() == ""):
+                missing_counts[k] += 1
+        et = r.get("eligibility_text") or ""
+        elig_text_lengths.append(len(et))
+        state = r.get("state") or ""
+        if state:
+            state_counter.update([state.strip()])
+        cat = r.get("category") or ""
+        if cat:
+            category_counter.update([cat.strip()])
+        rules = r.get("eligibility_rules_json") or r.get("eligibility_rules") or r.get("rules")
+        if rules:
+            rules_present += 1
+
+    avg_elig_len = statistics.mean(elig_text_lengths) if elig_text_lengths else 0
+    median_elig_len = statistics.median(elig_text_lengths) if elig_text_lengths else 0
+    unique_ids = len(bench_ids)
+    completeness = {k: round(100 * (1 - missing_counts[k] / total), 2) for k in key_fields}
+    top_states = state_counter.most_common(10)
+    top_categories = category_counter.most_common(10)
+    rules_coverage = round(100 * rules_present / total, 2)
+
+    return {
+        "records": total,
+        "unique_benchmark_ids": unique_ids,
+        "avg_eligibility_text_length": avg_elig_len,
+        "median_eligibility_text_length": median_elig_len,
+        "field_completeness_percent": completeness,
+        "top_states_sample": top_states,
+        "top_categories_sample": top_categories,
+        "eligibility_rules_coverage_percent": rules_coverage
+    }
+
+
 # -------------------- AGENT INITIALIZATION --------------------
 def initialize_agents():
     global faiss_indexes, llm, policy_agent, elig_agent
-    global doc_agent, pathway_agent, schemes_collection, AGENTS_READY
+    global doc_agent, pathway_agent, schemes_collection, AGENTS_READY, india_welfare_records, workflow_controller
 
     if AGENTS_READY:
         return
@@ -134,22 +384,181 @@ def initialize_agents():
             print(f"⚠️ FAISS index missing for {field}")
 
     # MongoDB
-    client = MongoClient("mongodb://localhost:27017/")
+    client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
     db = client["policy_db"]
     schemes_collection = db["schemes"]
-
+    
     # Agents
-    llm = LocalLLM()
+    try:
+        llm = LocalLLM()
+    except Exception as e:
+        print(f"⚠️ Could not initialize LocalLLM: {e}")
+        llm = None
+
     policy_agent = PolicyRetrieverAgent(faiss_indexes, llm)
     elig_agent = EligibilityAgent(faiss_indexes, llm)
     doc_agent = DocumentValidationAgent(llm)
     pathway_agent = PathwayGenerationAgent(llm)
+    workflow_controller = AdaptiveEvidenceOrchestrator(elig_agent)
 
     AGENTS_READY = True
     print(f"✅ Agents ready in {round(time.time() - start_time, 2)}s")
 
 
+def ensure_m1_tables():
+    global M1_TABLES_READY
+    if not M1_TABLES_READY:
+        db.create_all()
+        M1_TABLES_READY = True
+
+
+def json_safe(value):
+    if isinstance(value, dict):
+        return {str(key): json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(item) for item in value]
+    if isinstance(value, ObjectId):
+        return str(value)
+    if isinstance(value, datetime):
+        return value.isoformat() + ("Z" if value.tzinfo is None else "")
+    if hasattr(value, "__float__") and value.__class__.__name__ == "Decimal":
+        return float(value)
+    return value
+
+
+def profile_from_user(user):
+    return {
+        "user_id": user.id,
+        "name": user.name,
+        "age": user.age,
+        "gender": user.gender,
+        "state": user.state,
+        "occupation": user.occupation,
+        "monthly_income": float(user.monthly_income) if user.monthly_income is not None else None,
+    }
+
+
+def load_scheme_for_workflow(scheme_id):
+    try:
+        scheme = schemes_collection.find_one({"_id": ObjectId(str(scheme_id))})
+    except Exception:
+        scheme = None
+    if not scheme:
+        scheme = schemes_collection.find_one({"_id": str(scheme_id)})
+    if not scheme:
+        return None
+    scheme = {
+        "_id": str(scheme.get("_id", scheme_id)),
+        "scheme_name": scheme.get("scheme_name", ""),
+        "canonical_rules": scheme.get("canonical_rules"),
+        "eligibility_rules": scheme.get("eligibility_rules") or elig_agent.precomputed_rules.get(str(scheme_id), {}),
+        "eligibility_text": scheme.get("eligibility_text", ""),
+    }
+    return json_safe(scheme)
+
+
+def persist_workflow_state(row, workflow_id):
+    state = json_safe(workflow_controller.export_state(workflow_id))
+    row.state_json = state
+    row.status = state.get("status", "ready")
+    db.session.commit()
+    return state
+
+
+def append_evidence_event(workflow_id, user_id, event):
+    event = json_safe(event)
+    db.session.add(EvidenceEvent(
+        workflow_id=workflow_id,
+        user_id=user_id,
+        event_type=str(event.get("kind") or event.get("source", {}).get("kind") or "evidence"),
+        event_json=event,
+    ))
+
+
+def get_owned_workflow(workflow_id, user_id):
+    row = EvidenceWorkflow.query.filter_by(workflow_id=str(workflow_id), user_id=int(user_id)).first()
+    return row
+
+
+def restore_workflow(row):
+    if workflow_controller is None:
+        raise RuntimeError("Adaptive workflow controller is not initialized.")
+    workflow_controller.restore(row.state_json)
+    return workflow_controller.get_status(row.workflow_id)
+
+
 # -------------------- ROUTES --------------------
+
+@app.route("/api/benchmark/load", methods=["POST"])
+def load_benchmark():
+    """Manually trigger loading of IndiaWelfare-606 benchmark data"""
+    try:
+        success = load_benchmark_schemes()
+        if success:
+            client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
+            db = client["policy_db"]
+            count = db["schemes"].count_documents({"is_benchmark": True})
+            return jsonify({
+                "status": "success",
+                "message": f"Benchmark data loaded",
+                "schemes_count": count
+            }), 200
+        else:
+            return jsonify({
+                "status": "error",
+                "message": "Failed to load benchmark data"
+            }), 500
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "message": str(e)
+        }), 500
+
+
+@app.route("/api/benchmark/status", methods=["GET"])
+def benchmark_status():
+    """Get benchmark data status"""
+    try:
+        client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
+        db = client["policy_db"]
+        schemes_collection = db["schemes"]
+        
+        benchmark_count = schemes_collection.count_documents({"is_benchmark": True})
+        total_count = schemes_collection.count_documents({})
+        
+        return jsonify({
+            "benchmark_schemes": benchmark_count,
+            "total_schemes": total_count,
+            "benchmark_source": "IndiaWelfare-606",
+            "status": "loaded" if benchmark_count > 0 else "not_loaded"
+        }), 200
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "message": str(e)
+        }), 500
+
+
+@app.route("/api/benchmark/evaluate", methods=["GET"])
+def benchmark_evaluate():
+    """Return dataset quality metrics for the in-memory IndiaWelfare-606 dataset.
+    This endpoint avoids initializing LLM/models so it can run even when local
+    model files are missing — it only loads the benchmark dataset and evaluates it."""
+    # Ensure benchmark data is present in-memory (no LLM required)
+    load_benchmark_schemes()
+    global india_welfare_records
+    metrics = evaluate_dataset_quality(india_welfare_records)
+    # include a few sample records for spot-checking (trim large fields)
+    samples = []
+    for r in india_welfare_records[:5]:
+        samples.append({
+            "benchmark_id": r.get("benchmark_id"),
+            "scheme_name": r.get("scheme_name")[:200] if r.get("scheme_name") else "",
+            "eligibility_text_length": len(r.get("eligibility_text") or ""),
+            "state": r.get("state"),
+            "source_file": r.get("source_file")
+        })
+    return jsonify({"metrics": metrics, "samples": samples})
 
 @app.route("/api/users/<int:user_id>", methods=["GET"])
 def get_user(user_id):
@@ -169,12 +578,227 @@ def get_user(user_id):
 
 @app.route("/api/health")
 def health():
-    return jsonify({"status": "ok", "agents_ready": AGENTS_READY})
+    try:
+        client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
+        db = client["policy_db"]
+        benchmark_count = db["schemes"].count_documents({"is_benchmark": True})
+        
+        return jsonify({
+            "status": "ok",
+            "agents_ready": AGENTS_READY,
+            "benchmark_schemes_loaded": benchmark_count,
+            "data_source": "IndiaWelfare-606"
+        })
+    except Exception as e:
+        return jsonify({
+            "status": "ok",
+            "agents_ready": AGENTS_READY,
+            "benchmark_schemes_loaded": 0,
+            "warning": "Could not connect to MongoDB"
+        })
+
+
+@app.route("/api/evidence/workflows", methods=["POST"])
+def create_evidence_workflow():
+    initialize_agents()
+    ensure_m1_tables()
+    payload = get_json()
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON object is required."}), 400
+    user_id = payload.get("user_id")
+    scheme_ids = payload.get("scheme_ids")
+    if not isinstance(user_id, int) or user_id <= 0:
+        return jsonify({"error": "user_id must be a positive integer."}), 400
+    if not isinstance(scheme_ids, list) or not scheme_ids or len(scheme_ids) > 50:
+        return jsonify({"error": "scheme_ids must be a non-empty list of at most 50 IDs."}), 400
+    scheme_ids = list(dict.fromkeys(str(item).strip() for item in scheme_ids if str(item).strip()))
+    if not scheme_ids:
+        return jsonify({"error": "At least one valid scheme ID is required."}), 400
+    user = db.session.get(User, user_id)
+    if not user:
+        return jsonify({"error": "User not found."}), 404
+
+    parent_workflow_id = payload.get("based_on_workflow_id")
+    parent_snapshot = None
+    if parent_workflow_id is not None:
+        if not isinstance(parent_workflow_id, str) or not parent_workflow_id.strip():
+            return jsonify({"error": "based_on_workflow_id must be a non-empty workflow ID."}), 400
+        parent_row = get_owned_workflow(parent_workflow_id.strip(), user_id)
+        if not parent_row:
+            return jsonify({"error": "Parent workflow not found for this user."}), 404
+        try:
+            parent_snapshot = restore_workflow(parent_row)
+        except Exception as e:
+            return jsonify({"error": "Could not restore parent workflow.", "detail": str(e)}), 500
+        if parent_snapshot.get("status") != "complete" or parent_snapshot.get("action", {}).get("action") != "continue":
+            return jsonify({"error": "A new scheme workflow can start only after the prior workflow is resolved."}), 409
+        profile = copy.deepcopy(parent_snapshot.get("current_profile") or profile_from_user(user))
+        prior_evidence = copy.deepcopy(parent_snapshot.get("extracted_evidence") or [])
+    else:
+        profile = profile_from_user(user)
+        prior_evidence = []
+
+    schemes = [load_scheme_for_workflow(scheme_id) for scheme_id in scheme_ids]
+    missing_ids = [scheme_id for scheme_id, scheme in zip(scheme_ids, schemes) if scheme is None]
+    if missing_ids:
+        return jsonify({"error": "One or more schemes were not found.", "scheme_ids": missing_ids}), 404
+
+    # Reuse an open workflow for the same user and scheme set after an HTTP retry or page revisit.
+    existing_rows = EvidenceWorkflow.query.filter_by(user_id=user_id).order_by(EvidenceWorkflow.created_at.desc()).limit(20).all()
+    for existing in existing_rows:
+        state = existing.state_json or {}
+        if existing.status in {"ready", "awaiting_input"} and state.get("scheme_ids") == sorted(scheme_ids) and state.get("parent_workflow_id") == (parent_workflow_id.strip() if parent_workflow_id else None):
+            restore_workflow(existing)
+            return jsonify({"workflow": workflow_controller.get_status(existing.workflow_id), "workflow_id": existing.workflow_id}), 200
+
+    snapshot = workflow_controller.start(profile, prior_evidence, schemes)
+    workflow_id = snapshot["workflow_id"]
+    if parent_snapshot:
+        child = workflow_controller.workflows[workflow_id]
+        child["parent_workflow_id"] = parent_snapshot["workflow_id"]
+        child["evidence_history"].append({
+            "kind": "workflow_continuation",
+            "parent_workflow_id": parent_snapshot["workflow_id"],
+            "source": {"kind": "resolved_prior_workflow"},
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "payload": {"scheme_ids": sorted(scheme_ids)},
+        })
+        snapshot = workflow_controller.get_status(workflow_id)
+    state = json_safe(workflow_controller.export_state(workflow_id))
+    row = EvidenceWorkflow(workflow_id=workflow_id, user_id=user_id, status=state["status"], state_json=state)
+    try:
+        db.session.add(row)
+        # EvidenceEvent has a database FK to EvidenceWorkflow. There is no ORM
+        # relationship ordering these inserts, so persist the parent first in
+        # this transaction before adding any initial evidence rows.
+        db.session.flush()
+        for event in state.get("evidence_history", []):
+            append_evidence_event(workflow_id, user_id, event)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        # The workflow is not durable if any initial event failed; discard its
+        # in-memory copy as well so a retry starts from persisted state.
+        if workflow_controller is not None:
+            workflow_controller.workflows.pop(workflow_id, None)
+        app.logger.exception("Could not persist initial evidence workflow %s", workflow_id)
+        return jsonify({"error": "Could not create evidence workflow."}), 500
+    return jsonify({"workflow_id": workflow_id, "workflow": workflow_controller.get_status(workflow_id)}), 201
+
+
+@app.route("/api/evidence/workflows/<workflow_id>", methods=["GET"])
+def get_evidence_workflow(workflow_id):
+    ensure_m1_tables()
+    user_id = request.args.get("user_id", type=int)
+    if not user_id or user_id <= 0:
+        return jsonify({"error": "user_id query parameter is required."}), 400
+    row = get_owned_workflow(workflow_id, user_id)
+    if not row:
+        return jsonify({"error": "Workflow not found for this user."}), 404
+    try:
+        snapshot = restore_workflow(row)
+    except Exception as e:
+        return jsonify({"error": "Could not restore workflow.", "detail": str(e)}), 500
+    events = EvidenceEvent.query.filter_by(workflow_id=workflow_id, user_id=user_id).order_by(EvidenceEvent.id.asc()).all()
+    snapshot["evidence_history"] = [event.event_json for event in events]
+    return jsonify({"workflow": json_safe(snapshot)}), 200
+
+
+@app.route("/api/users/<int:user_id>/evidence-workflows", methods=["GET"])
+def list_user_evidence_workflows(user_id):
+    ensure_m1_tables()
+    if not db.session.get(User, user_id):
+        return jsonify({"error": "User not found."}), 404
+    rows = EvidenceWorkflow.query.filter_by(user_id=user_id).order_by(EvidenceWorkflow.created_at.desc()).limit(100).all()
+    return jsonify({"workflows": [
+        {"workflow_id": row.workflow_id, "status": row.status, "created_at": row.created_at.isoformat() if row.created_at else None,
+         "scheme_ids": (row.state_json or {}).get("scheme_ids", []), "action": (row.state_json or {}).get("action", {})}
+        for row in rows
+    ]}), 200
+
+
+def process_workflow_response(workflow_id, payload, expected_action):
+    ensure_m1_tables()
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON object is required."}), 400
+    user_id = payload.get("user_id")
+    responses = payload.get("responses")
+    if not isinstance(user_id, int) or user_id <= 0:
+        return jsonify({"error": "user_id must be a positive integer."}), 400
+    if not isinstance(responses, dict) or not responses:
+        return jsonify({"error": "responses must be a non-empty object."}), 400
+    allowed = {"income", "monthly_income", "age", "dob", "date_of_birth", "state"}
+    if set(responses) - allowed:
+        return jsonify({"error": "Unsupported clarification field.", "fields": sorted(set(responses) - allowed)}), 400
+    row = get_owned_workflow(workflow_id, user_id)
+    if not row:
+        return jsonify({"error": "Workflow not found for this user."}), 404
+    snapshot = restore_workflow(row)
+    allowed_actions = set(expected_action) if isinstance(expected_action, (list, tuple, set)) else {expected_action}
+    if snapshot.get("action", {}).get("action") not in allowed_actions:
+        return jsonify({"error": "Workflow is not requesting this kind of information.", "action": snapshot.get("action")}), 409
+    old_history_count = len(workflow_controller.export_state(workflow_id).get("evidence_history", []))
+    try:
+        snapshot = workflow_controller.submit_clarification(workflow_id, responses)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    state = workflow_controller.export_state(workflow_id)
+    persist_workflow_state(row, workflow_id)
+    for event in state.get("evidence_history", [])[old_history_count:]:
+        append_evidence_event(workflow_id, user_id, event)
+    db.session.commit()
+    return jsonify({"workflow": json_safe(snapshot)}), 200
+
+
+@app.route("/api/evidence/workflows/<workflow_id>/clarifications", methods=["POST"])
+def submit_evidence_clarification(workflow_id):
+    initialize_agents()
+    # Accept a corrected value for any clarification request. The controller
+    # treats the citizen confirmation as the current value and recomputes the
+    # affected schemes without a human-review stage.
+    return process_workflow_response(workflow_id, get_json(), {"request_clarification", "escalate"})
+
+
+@app.route("/api/evidence/workflows/<workflow_id>/missing-information", methods=["POST"])
+def submit_missing_information(workflow_id):
+    initialize_agents()
+    return process_workflow_response(workflow_id, get_json(), "request_missing_information")
+
+
+@app.route("/api/evidence/workflows/<workflow_id>/reevaluate", methods=["POST"])
+def reevaluate_evidence_workflow(workflow_id):
+    initialize_agents()
+    ensure_m1_tables()
+    payload = get_json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("user_id"), int):
+        return jsonify({"error": "user_id is required."}), 400
+    row = get_owned_workflow(workflow_id, payload["user_id"])
+    if not row:
+        return jsonify({"error": "Workflow not found for this user."}), 404
+    snapshot = restore_workflow(row)
+    scheme_ids = payload.get("scheme_ids")
+    if scheme_ids is not None and (not isinstance(scheme_ids, list) or not all(isinstance(item, str) for item in scheme_ids)):
+        return jsonify({"error": "scheme_ids must be a list of strings."}), 400
+    if snapshot.get("status") == "complete" and set(scheme_ids or snapshot.get("reevaluated_scheme_ids", [])) <= set(snapshot.get("reevaluated_scheme_ids", [])):
+        return jsonify({"workflow": json_safe(snapshot)}), 200
+    try:
+        snapshot = workflow_controller.selective_reevaluate(workflow_id, scheme_ids)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 409
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 503
+    persist_workflow_state(row, workflow_id)
+    for event in workflow_controller.export_state(workflow_id).get("evidence_history", [])[-1:]:
+        append_evidence_event(workflow_id, payload["user_id"], event)
+    db.session.commit()
+    return jsonify({"workflow": json_safe(snapshot)}), 200
 
 
 @app.route("/api/save-profile", methods=["POST"])
 def save_profile():
-    initialize_agents()
+    # Saving a profile only needs PostgreSQL. Agent/vector initialization is
+    # deliberately skipped here: on a cold start it takes ~20s and, when the
+    # search stack is degraded, it used to leave the form stuck on "Saving".
     data = request.get_json() 
     if not data:
         return jsonify({"error": "Invalid JSON"}), 400
@@ -188,6 +812,7 @@ def save_profile():
         occupation=data["occupation"],
         monthly_income=data["monthly_income"]
     )
+    
     db.session.add(user)
     db.session.commit()
 
@@ -339,6 +964,32 @@ def validate_document():
     file = request.files["file"]
     scheme_id = request.form.get("scheme_id")
     document_type = request.form.get("document_type")
+    workflow_id = request.form.get("workflow_id")
+    workflow_user_id = request.form.get("user_id", type=int)
+    try:
+        user_profile = json.loads(request.form.get("user_profile", "{}"))
+        if not isinstance(user_profile, dict):
+            user_profile = {}
+    except (TypeError, json.JSONDecodeError):
+        user_profile = {}
+
+    workflow_row = None
+    workflow_history_count = 0
+    if workflow_id or workflow_user_id:
+        if not workflow_id or not workflow_user_id:
+            return jsonify({"error": "workflow_id and user_id must be supplied together."}), 400
+        ensure_m1_tables()
+        workflow_row = get_owned_workflow(workflow_id, workflow_user_id)
+        if not workflow_row:
+            return jsonify({"error": "Workflow not found for this user."}), 404
+        try:
+            workflow_snapshot = restore_workflow(workflow_row)
+        except Exception as e:
+            return jsonify({"error": "Could not restore workflow.", "detail": str(e)}), 500
+        if str(scheme_id) not in workflow_snapshot.get("scheme_ids", []):
+            return jsonify({"error": "Scheme is not part of this workflow."}), 400
+        workflow_history_count = len(workflow_controller.export_state(workflow_id).get("evidence_history", []))
+        user_profile = workflow_snapshot.get("current_profile", {})
 
     if not file or file.filename == "":
         return jsonify({"error": "Invalid file"}), 400
@@ -381,7 +1032,8 @@ def validate_document():
         result = doc_agent.validate_single_document(
             scheme_id,
             document_type,
-            {"file_path": path}
+            {"file_path": path},
+            profile=user_profile,
         )
         print(f"  📋 Validation result: {result}")
     except Exception as e:
@@ -391,6 +1043,68 @@ def validate_document():
         except:
             pass
         return jsonify({"error": f"Validation failed: {str(e)}"}), 500
+
+    # Keep OCR/document-type validation independent from attribute extraction.
+    # Older agent results (or a valid certificate with no supported labels) can
+    # contain OCR text but no evidence list, so reuse the existing conservative
+    # extractor at this boundary when the agent did not provide observations.
+    evidence = result.get("extracted_evidence")
+    if not isinstance(evidence, list) or not evidence:
+        evidence = extract_structured_evidence(
+            result.get("ocr_text_full", result.get("ocr_text", "")),
+            document_type=document_type,
+            source=path,
+        )
+        result["extracted_evidence"] = evidence
+        result["reconciliation"] = reconcile_profile_evidence(user_profile, evidence)
+
+    workflow_snapshot = None
+    if workflow_row:
+        document_event = {
+            "kind": "document_observation",
+            "scheme_id": str(scheme_id),
+            "document_type": document_type,
+            "source": {"kind": "document_upload", "file_path": path, "filename": filename},
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "confidence": result.get("confidence", 0.0),
+            "ocr_text": result.get("ocr_text_full", result.get("ocr_text", "")),
+            "validation": {"status": result.get("status"), "reason": result.get("reason")},
+            "extracted_values": evidence,
+        }
+        workflow_snapshot = workflow_controller.add_document_evidence(workflow_id, evidence, document_event)
+        try:
+            state = json_safe(workflow_controller.export_state(workflow_id))
+            workflow_row.state_json = state
+            workflow_row.status = state.get("status", "ready")
+            for event in state.get("evidence_history", [])[workflow_history_count:]:
+                append_evidence_event(workflow_id, workflow_user_id, event)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Could not persist upload evidence for workflow %s", workflow_id)
+            return jsonify({"error": "Could not persist document evidence."}), 500
+        result["reconciliation"] = workflow_snapshot.get("reconciliation", result.get("reconciliation", {}))
+        decision_relevance = workflow_snapshot.get("decision_relevance", {})
+    else:
+        try:
+            try:
+                scheme_for_relevance = schemes_collection.find_one({"_id": ObjectId(scheme_id)})
+            except Exception:
+                scheme_for_relevance = schemes_collection.find_one({"_id": scheme_id})
+            scheme_for_relevance = scheme_for_relevance or {"_id": scheme_id}
+            if not scheme_for_relevance.get("canonical_rules"):
+                scheme_for_relevance["eligibility_rules"] = elig_agent.precomputed_rules.get(str(scheme_id), {})
+            decision_relevance = assess_decision_relevance(
+                result.get("reconciliation", {}),
+                user_profile,
+                [scheme_for_relevance],
+            )
+        except Exception as e:
+            decision_relevance = {
+                "schemes": [{"scheme_id": str(scheme_id), "assessment": "indeterminate", "review_required": True, "explanation": f"Eligibility impact could not be assessed: {str(e)}"}],
+                "affected_scheme_ids": [],
+                "review_required_scheme_ids": [str(scheme_id)],
+            }
 
     # ===== STEP 5: GET VALIDATION MATRIX =====
     try:
@@ -402,7 +1116,8 @@ def validate_document():
         status_snapshot = {}
 
     # ===== STEP 6: EXTRACT OCR DETAILS FROM RESULT =====
-    ocr_text = result.get("ocr_text", "")
+    ocr_text_full = result.get("ocr_text_full", result.get("ocr_text", ""))
+    ocr_text = result.get("ocr_text", ocr_text_full)
     extracted_keywords = result.get("extracted_keywords", [])
     file_size = os.path.getsize(path) if os.path.exists(path) else 0
     file_type = os.path.splitext(path)[1].lower()
@@ -418,8 +1133,14 @@ def validate_document():
         "scheme_id": scheme_id,
         "validation_matrix": status_snapshot.get("document_validation_matrix", {}),
         "ocr_text": ocr_text[:500],  # First 500 chars of OCR
+        "ocr_text_full": ocr_text_full,
         "ocr_text_length": len(ocr_text),
+        "ocr_text_full_length": len(ocr_text_full),
         "extracted_keywords": extracted_keywords,
+        "extracted_evidence": result.get("extracted_evidence", []),
+        "reconciliation": result.get("reconciliation", {}),
+        "decision_relevance": decision_relevance,
+        "workflow": json_safe(workflow_snapshot) if workflow_snapshot else None,
         "matching_keywords": result.get("matched_keywords", []),
         "fuzzy_match_threshold": 0.75,
         "processing_timestamp": int(time.time()),
@@ -472,5 +1193,11 @@ def generate_pathway():
 
 # -------------------- RUN --------------------
 if __name__ == "__main__":
-    initialize_agents()
-    app.run(debug=True, port=5000)
+    # Try to initialize agents, but continue if model files are missing so
+    # lightweight endpoints (like benchmark evaluation) remain available.
+    try:
+        initialize_agents()
+    except Exception as e:
+        print("⚠️  initialize_agents failed — continuing without full agents:", e)
+    # Run in production-like mode for stability (no auto-reloader or debugger thread)
+    app.run(host="127.0.0.1", port=5000, debug=False, use_reloader=False)

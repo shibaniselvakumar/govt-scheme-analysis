@@ -1,249 +1,381 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Search, CheckCircle2, XCircle, ArrowRight, Loader2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  HelpCircle,
+  Loader2,
+  Scale,
+  Search,
+  ShieldQuestion,
+  XCircle,
+} from 'lucide-react'
 import api from '../../utils/api'
+import { useApp } from '../../context/AppContext'
+import Button from '../ui/Button'
+import { Badge } from '../ui/Badge'
+import { EmptyState } from '../ui/EmptyState'
+import SchemeDetailSheet from '../ui/SchemeDetailSheet'
+import { cx } from '../../lib/cx'
+import { eligibilityReason, passedRules, schemeId, schemeName } from '../../lib/workflow'
+import { titleCase } from '../../lib/format'
 
-function EligibleSchemesCitizen({ userProfile, onSelect, onDataUpdate }) {
+export default function EligibleSchemesCitizen() {
   const navigate = useNavigate()
-  const [query, setQuery] = useState('')
+  const {
+    userProfile,
+    setSelectedSchemes,
+    setEligibleSchemes,
+    setEligibilityOutputs,
+    setEligibilityRun,
+    addActivity,
+  } = useApp()
+
   const [schemes, setSchemes] = useState([])
-  const [eligibleSchemes, setEligibleSchemes] = useState([])
-  const [rejectedSchemes, setRejectedSchemes] = useState([])
-  const [selectedSchemes, setSelectedSchemes] = useState([])
+  const [eligible, setEligible] = useState([])
+  const [rejected, setRejected] = useState([])
+  const [selected, setSelected] = useState([])
   const [loading, setLoading] = useState(true)
-  const [searching, setSearching] = useState(false)
-  const [showTop10, setShowTop10] = useState(false)
+  const [error, setError] = useState('')
+  const [tab, setTab] = useState('eligible')
+  const [detailScheme, setDetailScheme] = useState(null)
+  const [expandedReason, setExpandedReason] = useState(null)
+  const fatalError = Boolean(error) && schemes.length === 0 && !loading
 
-  // Update parent component when data changes
-  useEffect(() => {
-    if (onDataUpdate) {
-      onDataUpdate({
-        schemes,
-        eligibleSchemes,
-        rejectedSchemes
+  const load = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const response = await api.post('/api/search-schemes', { query: 'all', userProfile })
+      const eligibleResults = response.data.eligible_schemes || []
+      const rejectedResults = response.data.rejected_schemes || []
+      setSchemes(response.data.top_schemes || [])
+      setEligible(eligibleResults)
+      setRejected(rejectedResults)
+      setEligibleSchemes(eligibleResults)
+      setEligibilityRun({
+        schemes: response.data.top_schemes || [],
+        eligibleSchemes: eligibleResults,
+        rejectedSchemes: rejectedResults,
+        updatedAt: new Date().toISOString(),
       })
+      addActivity({
+        kind: 'eligibility',
+        title: 'Eligibility rules evaluated',
+        detail: `${eligibleResults.length} scheme(s) eligible · ${rejectedResults.length} not eligible`,
+        timestamp: new Date().toISOString(),
+      })
+    } catch (err) {
+      setError(err.response?.data?.error || 'Eligibility results could not be loaded.')
+    } finally {
+      setLoading(false)
     }
-  }, [schemes, eligibleSchemes, rejectedSchemes, onDataUpdate])
+  }
 
-  // Load initial schemes on component mount
   useEffect(() => {
-    const loadInitialSchemes = async () => {
-      try {
-        setLoading(true)
-        const response = await api.post('/api/search-schemes', {
-          query: 'all',
-          userProfile
-        })
-        setSchemes(response.data.top_schemes || [])
-        setEligibleSchemes(response.data.eligible_schemes || [])
-        setRejectedSchemes(response.data.rejected_schemes || [])
-      } catch (error) {
-        console.error('Error loading schemes:', error)
-      } finally {
-        setLoading(false)
-      }
-    }
-    loadInitialSchemes()
-  }, [userProfile])
+    load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
+  const selectedIds = useMemo(() => new Set(selected.map(schemeId)), [selected])
 
-
- const handleSearch = async () => {
-  if (!query.trim()) return
-  setLoading(true)
-  setSearching(true)
-  try {
-    const response = await api.post('/api/search-schemes', {
-      query,
-      userProfile
-    })
-
-    setSchemes(response.data.top_schemes || [])
-    setEligibleSchemes(response.data.eligible_schemes || [])
-    setRejectedSchemes(response.data.rejected_schemes || [])
-  } catch (error) {
-    console.error('Error searching schemes:', error)
-    alert('Error searching schemes. Please try again.')
-  } finally {
-    setLoading(false)
-    setSearching(false)
-  }
-}
-
-  const toggleScheme = (scheme) => {
-    setSelectedSchemes(prev => {
-      // Handle both scheme_id and _id formats
-      const schemeId = scheme.scheme_id || scheme._id
-      const exists = prev.find(s => (s.scheme_id || s._id) === schemeId)
-      if (exists) {
-        return prev.filter(s => (s.scheme_id || s._id) !== schemeId)
-      } else {
-        // Ensure scheme has scheme_id
-        const schemeToAdd = {
-          ...scheme,
-          scheme_id: scheme.scheme_id || scheme._id
-        }
-        return [...prev, schemeToAdd]
-      }
-    })
+  const toggle = (scheme) => {
+    const id = schemeId(scheme)
+    setSelected((current) =>
+      current.some((item) => schemeId(item) === id)
+        ? current.filter((item) => schemeId(item) !== id)
+        : [...current, scheme],
+    )
   }
 
-  const handleContinue = () => {
-    if (selectedSchemes.length === 0) {
-      alert('Please select at least one scheme')
-      return
-    }
-    onSelect(selectedSchemes)
+  const continueToEvidence = () => {
+    if (!selected.length) return
+    setSelectedSchemes(selected)
+    const outputs = {}
+    selected.forEach((scheme) => {
+      outputs[schemeId(scheme)] = scheme
+    })
+    setEligibilityOutputs(outputs)
+    addActivity({
+      kind: 'eligibility',
+      title: 'Schemes selected for evidence review',
+      detail: selected.map(schemeName).join(' · '),
+      timestamp: new Date().toISOString(),
+    })
     navigate('/documents')
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 via-white to-blue-100 py-12">
-  <div className="max-w-7xl mx-auto px-6 space-y-12">
-
-    {/* HEADER */}
-    <div className="text-center space-y-4">
-      <h1 className="text-4xl md:text-5xl font-bold text-blue-900">
-        Your Eligibility Results
-      </h1>
-      <p className="text-blue-700 max-w-3xl mx-auto text-lg">
-        Based on the profile you provided, we’ve evaluated government schemes
-        you may qualify for.
-      </p>
-    </div>
-
-    {/* SUMMARY PANEL */}
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <div className="bg-white rounded-2xl border border-green-200 p-6 shadow-md">
-        <p className="text-sm text-green-700">Eligible Schemes</p>
-        <p className="text-3xl font-bold text-green-800">
-          {eligibleSchemes.length}
-        </p>
-      </div>
-
-      <div className="bg-white rounded-2xl border border-red-200 p-6 shadow-md">
-        <p className="text-sm text-red-700">Not Eligible</p>
-        <p className="text-3xl font-bold text-red-800">
-          {rejectedSchemes.length}
-        </p>
-      </div>
-
-      <div className="bg-white rounded-2xl border border-blue-200 p-6 shadow-md">
-        <p className="text-sm text-blue-700">Profile Match</p>
-        <p className="text-3xl font-bold text-blue-800">
-          High
-        </p>
-      </div>
-    </div>
-
-    {/* FILTER */}
-    <div className="flex justify-end">
-      <button
-        onClick={() => setShowTop10(!showTop10)}
-        className={`px-6 py-2 rounded-xl font-medium transition-colors ${
-          showTop10
-            ? 'bg-purple-600 hover:bg-purple-700 text-white'
-            : 'bg-gray-200 hover:bg-gray-300 text-gray-800'
-        }`}
-      >
-        {showTop10 ? 'Show All' : 'Top 10'}
-      </button>
-    </div>
-
-    {/* ELIGIBLE SCHEMES */}
-    {eligibleSchemes.length > 0 && (
-      <section className="space-y-6">
-        <h2 className="text-2xl font-semibold text-green-800 flex items-center gap-2">
-          <CheckCircle2 />
-          Eligible for You
-        </h2>
-
-        <div className="grid gap-6">
-          {eligibleSchemes.slice(0, showTop10 ? 10 : eligibleSchemes.length).map(scheme => {
-            const id = scheme.scheme_id || scheme._id
-            const selected = selectedSchemes.find(s => (s.scheme_id || s._id) === id)
-
-            return (
-              <div
-                key={id}
-                onClick={() => toggleScheme(scheme)}
-                className={`cursor-pointer rounded-2xl border p-6 transition-all
-                  ${selected
-                    ? 'border-blue-600 bg-blue-50 shadow-xl'
-                    : 'border-gray-200 bg-white hover:shadow-lg'
-                  }`}
-              >
-                <div className="flex justify-between gap-6">
-                  <div>
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                      {scheme.scheme_name}
-                    </h3>
-                    <p className="text-gray-600 line-clamp-2">
-                      {scheme.description}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center">
-                    {selected
-                      ? <CheckCircle2 className="text-blue-600 w-6 h-6" />
-                      : <div className="w-6 h-6 border-2 rounded-full" />
-                    }
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </section>
-    )}
-
-    {/* REJECTED SCHEMES */}
-    {rejectedSchemes.length > 0 && (
-      <section className="space-y-4 opacity-80">
-        <h2 className="text-xl font-medium text-red-700 flex items-center gap-2">
-          <XCircle />
-          Not Eligible
-        </h2>
-
-        <div className="grid gap-4">
-          {rejectedSchemes.slice(0, showTop10 ? 10 : rejectedSchemes.length).map(scheme => (
-            <div
-              key={scheme.scheme_id}
-              className="bg-white border border-gray-200 rounded-xl p-4"
-            >
-              <p className="font-medium text-gray-800">
-                {scheme.scheme_name}
-              </p>
-              <p className="text-sm text-red-600">
-                {scheme.reason}
+    <div className="bg-surface pb-24">
+      <div className="border-b border-ink-100 bg-white">
+        <div className="container-page py-9 lg:py-11">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="max-w-2xl">
+              <p className="eyebrow">Step 3 · Eligibility</p>
+              <h1 className="mt-2 text-display-md text-ink-950">The rules, applied to your profile.</h1>
+              <p className="mt-3 text-[14px] leading-relaxed text-ink-500">
+                Every result below comes from the scheme’s structured eligibility rules. Select the schemes you want
+                to take forward; the next step verifies documents and resolves any evidence conflicts.
               </p>
             </div>
-          ))}
+            <div className="flex flex-wrap gap-2">
+              <Link to="/relevant-schemes">
+                <Button variant="secondary" size="sm"><Search className="h-3.5 w-3.5" /> Refine discovery</Button>
+              </Link>
+            </div>
+          </div>
+
+          {!fatalError && (
+            <div className="mt-7 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-ink-100 bg-surface-tint/60 px-4 py-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">Evaluated</p>
+                <p className="mt-1 text-xl font-semibold tabular text-ink-900">{schemes.length}</p>
+              </div>
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-emerald-700">Eligible</p>
+                <p className="mt-1 text-xl font-semibold tabular text-emerald-800">{eligible.length}</p>
+              </div>
+              <div className="rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-rose-700">Not eligible</p>
+                <p className="mt-1 text-xl font-semibold tabular text-rose-800">{rejected.length}</p>
+              </div>
+            </div>
+          )}
         </div>
-      </section>
-    )}
-  </div>
-
-  {/* BOTTOM ACTION */}
-  {selectedSchemes.length > 0 && (
-    <div className="fixed bottom-0 inset-x-0 bg-white border-t shadow-lg">
-      <div className="max-w-7xl mx-auto p-4 flex justify-between items-center">
-        <p className="text-gray-700">
-          <strong>{selectedSchemes.length}</strong> scheme(s) selected
-        </p>
-        <button
-          onClick={handleContinue}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-semibold flex items-center gap-2"
-        >
-          Continue
-          <ArrowRight />
-        </button>
       </div>
-    </div>
-  )}
-</div>
 
+      <div className="container-page pt-6">
+        {error && (
+          <div role="alert" className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+            <p className="text-[12.5px] text-rose-700">{error}</p>
+            <Button size="xs" variant="danger-soft" onClick={load}>Retry</Button>
+          </div>
+        )}
+
+        {!fatalError && (
+          <>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex rounded-xl border border-ink-200 bg-white p-1 shadow-soft">
+                {[
+                  { key: 'eligible', label: 'Eligible', count: eligible.length },
+                  { key: 'rejected', label: 'Not eligible', count: rejected.length },
+                ].map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setTab(item.key)}
+                    className={cx(
+                      'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[12.5px] font-semibold transition',
+                      tab === item.key ? 'bg-primary-900 text-white shadow-soft' : 'text-ink-500 hover:text-ink-800',
+                    )}
+                  >
+                    {item.label}
+                    <span className={cx('rounded-md px-1.5 py-0.5 text-[10px] tabular', tab === item.key ? 'bg-white/15' : 'bg-surface-tint')}>
+                      {item.count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-ink-400">
+                {selected.length > 0 ? `${selected.length} selected` : 'Select at least one eligible scheme to continue'}
+              </p>
+            </div>
+
+            {loading ? (
+              <div className="flex items-center gap-3 rounded-2xl border border-ink-100 bg-white p-8 text-[13px] text-ink-500">
+                <Loader2 className="h-4 w-4 animate-spin text-primary-600" />
+                Evaluating structured eligibility rules…
+              </div>
+            ) : tab === 'eligible' ? (
+              eligible.length === 0 ? (
+                <EmptyState
+                  icon={ShieldQuestion}
+                  title="No schemes currently pass every required rule"
+                  description="Your rejected results below explain which rules did not match. You can refine discovery with a different search, or review the reasons."
+                  action={<Button variant="secondary" size="sm" onClick={() => setTab('rejected')}>Review reasons</Button>}
+                />
+              ) : (
+                <div className="space-y-3">
+                  {eligible.map((scheme) => {
+                    const id = schemeId(scheme)
+                    const isSelected = selectedIds.has(id)
+                    const rules = passedRules(scheme)
+                    return (
+                      <article
+                        key={id}
+                        className={cx(
+                          'rounded-2xl border bg-white p-4 transition duration-300 sm:p-5',
+                          isSelected ? 'border-primary-300 shadow-card ring-1 ring-primary-100' : 'border-ink-100 shadow-soft hover:border-ink-200',
+                        )}
+                      >
+                        <div className="flex items-start gap-4">
+                          <button
+                            type="button"
+                            onClick={() => toggle(scheme)}
+                            aria-pressed={isSelected}
+                            aria-label={`Select ${schemeName(scheme)}`}
+                            className={cx(
+                              'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition',
+                              isSelected ? 'border-primary-700 bg-primary-800 text-white' : 'border-ink-300 bg-white text-transparent hover:border-primary-400',
+                            )}
+                          >
+                            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                          </button>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge tone="success" dot>Eligible</Badge>
+                              {scheme.category && <Badge tone="neutral">{scheme.category}</Badge>}
+                              {rules.length > 0 && (
+                                <span className="text-[10.5px] text-ink-400">{rules.length} rule(s) satisfied</span>
+                              )}
+                            </div>
+                            <h2 className="mt-2 text-[15px] font-semibold text-ink-950">{schemeName(scheme)}</h2>
+                            <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-ink-500">
+                              {scheme.description || 'No description is published for this scheme.'}
+                            </p>
+
+                            {rules.length > 0 && (
+                              <details className="group mt-3">
+                                <summary className="flex w-full cursor-pointer list-none items-center gap-1.5 text-[11.5px] font-semibold text-primary-700">
+                                  <Scale className="h-3.5 w-3.5" /> Why this matches
+                                  <ChevronDown className="h-3 w-3 transition group-open:rotate-180" />
+                                </summary>
+                                <ul className="mt-2 grid gap-1.5 rounded-xl border border-emerald-100 bg-emerald-50/50 p-3 sm:grid-cols-2">
+                                  {rules.slice(0, 6).map((rule, index) => (
+                                    <li key={`${rule.field}-${index}`} className="flex items-start gap-1.5 text-[11px] leading-relaxed text-emerald-900">
+                                      <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" />
+                                      <span>
+                                        <span className="font-semibold capitalize">{String(rule.field || 'rule').replace(/_/g, ' ')}</span>
+                                        {rule.reason ? ` — ${rule.reason}` : ''}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </details>
+                            )}
+                          </div>
+
+                          <Button variant="ghost" size="xs" onClick={() => setDetailScheme(scheme)}>
+                            Details
+                          </Button>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )
+            ) : rejected.length === 0 ? (
+              <EmptyState
+                icon={CheckCircle2}
+                title="No rejected schemes in this result set"
+                description="Every evaluated scheme matched your profile. Continue to evidence review for the ones you want to apply for."
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {rejected.map((scheme) => {
+                  const id = schemeId(scheme)
+                  const reason = eligibilityReason(scheme)
+                  const open = expandedReason === id
+                  const rules = scheme.per_rule_results || []
+                  return (
+                    <article key={id} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:p-5">
+                      <div className="flex items-start gap-3">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-rose-100 bg-rose-50 text-rose-600">
+                          <XCircle className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h2 className="text-[13.5px] font-semibold text-ink-900">{schemeName(scheme)}</h2>
+                          <p className="mt-1 text-[11.5px] leading-relaxed text-ink-500">
+                            {reason || 'This scheme did not pass the available eligibility rules.'}
+                          </p>
+                          {rules.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setExpandedReason(open ? null : id)}
+                              className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary-700"
+                            >
+                              {open ? 'Hide rule detail' : 'Show rule detail'}
+                              <ChevronDown className={cx('h-3 w-3 transition', open && 'rotate-180')} />
+                            </button>
+                          )}
+                          {open && (
+                            <ul className="mt-2 space-y-1.5 rounded-xl border border-ink-100 bg-surface-tint/60 p-3">
+                              {rules.map((rule, index) => (
+                                <li key={`${rule.field}-${index}`} className="flex flex-wrap items-center gap-2 text-[11px]">
+                                  <Badge tone={rule.status === 'FAIL' ? 'danger' : rule.status === 'UNKNOWN' ? 'warning' : 'success'}>
+                                    {rule.status}
+                                  </Badge>
+                                  <span className="font-semibold capitalize text-ink-700">
+                                    {String(rule.field || 'rule').replace(/_/g, ' ')}
+                                  </span>
+                                  <span className="text-ink-500">{rule.reason}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        <Button variant="ghost" size="xs" onClick={() => setDetailScheme(scheme)}>
+                          Details
+                        </Button>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+
+            <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-ink-100 bg-white px-4 py-3 shadow-soft">
+              <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" />
+              <p className="text-[11px] leading-relaxed text-ink-500">
+                Eligibility here is a rule-based assessment, not an approval. The evidence step verifies that document
+                values agree with your profile before application guidance is produced.
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* STICKY SELECTION BAR */}
+      {selected.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-200 bg-white/95 backdrop-blur-xl">
+          <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-[12px] font-bold text-primary-800">
+                {selected.length}
+              </span>
+              <div className="text-[12px] leading-tight">
+                <p className="font-semibold text-ink-900">Scheme(s) selected</p>
+                <p className="max-w-[420px] truncate text-[10.5px] text-ink-500">
+                  {selected.map(schemeName).join(' · ')}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelected([])}
+                className="text-[11.5px] font-medium text-ink-500 hover:text-ink-800"
+              >
+                Clear
+              </button>
+              <Button size="md" onClick={continueToEvidence}>
+                Continue to evidence <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <SchemeDetailSheet
+        scheme={detailScheme}
+        eligibility={detailScheme ? (rejected.some((item) => schemeId(item) === schemeId(detailScheme)) ? 'rejected' : 'eligible') : 'unknown'}
+        onClose={() => setDetailScheme(null)}
+        primaryLabel="Continue to evidence"
+      />
+    </div>
   )
 }
-
-export default EligibleSchemesCitizen

@@ -483,32 +483,29 @@ function GeographicalMap() {
   const trendMax = categoryTrend.length ? Math.max(...categoryTrend.map((item) => item.value || 0)) : 0
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 py-8 px-4 relative overflow-hidden">
-      <div className="pointer-events-none absolute -top-20 -left-20 w-72 h-72 bg-blue-500/20 rounded-full blur-3xl" />
-      <div className="pointer-events-none absolute top-40 -right-10 w-72 h-72 bg-cyan-400/15 rounded-full blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-20 left-1/3 w-96 h-96 bg-indigo-500/15 rounded-full blur-3xl" />
-
-      <div className="max-w-[1440px] mx-auto space-y-6 relative z-10">
-        <div className="bg-gradient-to-br from-white/95 to-slate-100/90 backdrop-blur-sm rounded-3xl border border-white/40 shadow-[0_20px_60px_-20px_rgba(15,23,42,0.6)] p-6 md:p-8">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+    <div className="bg-surface pb-16">
+      <div className="container-page space-y-5 pt-8">
+        <div className="rounded-2xl border border-ink-100 bg-white p-6 shadow-soft md:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="inline-flex items-center gap-2 bg-blue-600/10 text-blue-700 px-3 py-1.5 rounded-full text-xs font-semibold mb-3 border border-blue-200">
-                <Activity className="w-3.5 h-3.5" />
-                Geographic Intelligence Dashboard
+              <div className="inline-flex items-center gap-2 rounded-full border border-ink-100 bg-surface-tint px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-500">
+                <Activity className="h-3.5 w-3.5" />
+                Geographic intelligence
               </div>
-              <h1 className="text-3xl md:text-5xl font-bold text-slate-900 tracking-tight">
-                Beneficiary Analytics Command Center
+              <h1 className="mt-3 text-display-md text-ink-950">
+                Where schemes reach citizens.
               </h1>
-              <p className="text-slate-600 mt-3 max-w-3xl text-base md:text-lg leading-relaxed">
-                Deep, category-wise beneficiary distribution analytics using real state/UT datasets from your local data repository.
+              <p className="mt-3 max-w-3xl text-[14px] leading-relaxed text-ink-500">
+                Category-wise beneficiary distribution from the real state and UT datasets in your
+                local repository. Use it to see coverage, concentration and change over time.
               </p>
-              <div className="mt-4 inline-flex items-center gap-2 text-xs text-slate-500 bg-white/80 border border-slate-200 rounded-full px-3 py-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                Live from local dataset files · Real-time category composition
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-[11px] font-medium text-emerald-800">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                Loaded from local dataset files · no simulated values
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 min-w-[280px]">
+            <div className="grid min-w-[280px] grid-cols-2 gap-3">
               <StatPill icon={Users} label="Total Beneficiaries" value={formatNumber(totalBeneficiaries)} />
               <StatPill icon={Building2} label="States Covered" value={String(sortedDataset.length)} />
               <StatPill icon={TrendingUp} label="Top 5 Share" value={`${topFiveShare.toFixed(1)}%`} />
@@ -517,12 +514,12 @@ function GeographicalMap() {
           </div>
         </div>
 
-        <div className="bg-white/90 backdrop-blur-sm rounded-2xl border border-white/30 shadow-[0_12px_30px_-16px_rgba(15,23,42,0.7)] p-4 md:p-5">
-          <div className="flex items-center gap-2 mb-3 text-slate-600 text-sm font-medium">
-            <Filter className="w-4 h-4" />
-            Category Views
+        <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft md:p-5">
+          <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-ink-400">
+            <Filter className="h-3.5 w-3.5" />
+            Category views
           </div>
-          <div className="flex flex-wrap gap-2 bg-slate-100/70 rounded-2xl p-2 border border-slate-200">
+          <div className="flex flex-wrap gap-2 rounded-xl border border-ink-100 bg-surface-tint/60 p-2">
             {Object.entries(CATEGORY_CONFIG).map(([key, cfg]) => (
               <button
                 key={key}
@@ -531,25 +528,27 @@ function GeographicalMap() {
                   setPinnedState('')
                   setHoveredState('')
                 }}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${
+                className={`rounded-lg border px-3.5 py-2 text-[12.5px] font-semibold transition ${
                   activeCategory === key
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-lg shadow-blue-500/30'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50 hover:shadow'
+                    ? 'border-transparent bg-primary-900 text-white shadow-soft'
+                    : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:bg-ink-50'
                 }`}
               >
                 {cfg.label}
               </button>
             ))}
           </div>
-          <p className="mt-3 text-sm text-slate-500">{CATEGORY_CONFIG[activeCategory].description}</p>
+          <p className="mt-3 text-[12px] text-ink-500">{CATEGORY_CONFIG[activeCategory].description}</p>
         </div>
 
-        <div className="bg-white/95 backdrop-blur-sm rounded-2xl border border-white/40 shadow-[0_16px_35px_-20px_rgba(15,23,42,0.9)] p-4 md:p-5">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-6 justify-between">
+        <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft md:p-5">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center lg:gap-6">
             <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <Activity className="w-4 h-4 text-indigo-600" />
-                <p className="text-sm font-semibold text-slate-700">Timeline Playback</p>
+              <div className="mb-2 flex items-center gap-2">
+                <Activity className="h-4 w-4 text-primary-600" />
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-400">
+                  Timeline playback
+                </p>
               </div>
 
               {availablePeriods.length ? (
@@ -557,13 +556,13 @@ function GeographicalMap() {
                   <div className="flex items-center gap-3">
                     <button
                       onClick={() => setIsPlaying((prev) => !prev)}
-                      className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition"
+                      className="inline-flex items-center gap-2 rounded-lg bg-primary-900 px-3 py-2 text-[11.5px] font-semibold text-white transition hover:bg-primary-800"
                     >
-                      {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       {isPlaying ? 'Pause' : 'Play'}
                     </button>
-                    <p className="text-sm text-slate-600">
-                      Period: <span className="font-semibold text-slate-900">{selectedPeriod}</span>
+                    <p className="text-[12px] text-ink-500">
+                      Period: <span className="font-semibold text-ink-900">{selectedPeriod}</span>
                     </p>
                   </div>
                   <input
@@ -575,39 +574,43 @@ function GeographicalMap() {
                       setPeriodIndex(Number(e.target.value))
                       setIsPlaying(false)
                     }}
-                    className="w-full mt-3 accent-indigo-600"
+                    className="mt-3 w-full accent-primary-700"
                   />
-                  <div className="flex justify-between mt-1 text-xs text-slate-500">
+                  <div className="mt-1 flex justify-between text-[10.5px] text-ink-400">
                     <span>{availablePeriods[0]}</span>
                     <span>{availablePeriods[availablePeriods.length - 1]}</span>
                   </div>
                 </>
               ) : (
-                <p className="text-sm text-slate-500">
+                <p className="text-[12px] text-ink-500">
                   This category has no period-wise records. Showing cumulative distribution.
                 </p>
               )}
             </div>
 
             <div className="w-full lg:w-[420px]">
-              <div className="flex items-center gap-2 mb-2">
-                <GitCompare className="w-4 h-4 text-emerald-600" />
-                <p className="text-sm font-semibold text-slate-700">Compare Mode</p>
+              <div className="mb-2 flex items-center gap-2">
+                <GitCompare className="h-4 w-4 text-teal-600" />
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-400">
+                  Compare mode
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setCompareMode((prev) => !prev)}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold transition ${
-                    compareMode ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200'
+                  className={`rounded-lg px-3 py-2 text-[11.5px] font-semibold transition ${
+                    compareMode
+                      ? 'bg-teal-700 text-white hover:bg-teal-600'
+                      : 'border border-ink-200 bg-white text-ink-600 hover:bg-ink-50'
                   }`}
                 >
-                  {compareMode ? 'Comparison ON' : 'Enable Comparison'}
+                  {compareMode ? 'Comparison on' : 'Enable comparison'}
                 </button>
 
                 <select
                   value={compareCategory}
                   onChange={(e) => setCompareCategory(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-700 bg-white"
+                  className="rounded-lg border border-ink-200 bg-white px-3 py-2 text-[12px] text-ink-700"
                 >
                   {Object.entries(CATEGORY_CONFIG)
                     .filter(([key]) => key !== 'all')
@@ -616,8 +619,10 @@ function GeographicalMap() {
                     ))}
                 </select>
               </div>
-              <p className="text-xs text-slate-500 mt-2">
-                In compare mode, the map shows <span className="font-semibold text-emerald-700">green (higher)</span> and <span className="font-semibold text-red-700">red (lower)</span> versus selected comparison category.
+              <p className="mt-2 text-[10.5px] leading-relaxed text-ink-400">
+                Compare mode shows <span className="font-semibold text-emerald-700">green (higher)</span> and{' '}
+                <span className="font-semibold text-rose-700">red (lower)</span> against the selected
+                category.
               </p>
             </div>
           </div>
@@ -625,18 +630,18 @@ function GeographicalMap() {
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
           <div className="xl:col-span-8 space-y-6">
-            <div className="bg-white/95 backdrop-blur-sm rounded-3xl border border-white/40 shadow-[0_20px_40px_-24px_rgba(15,23,42,0.9)] p-4 md:p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
-                  <MapIcon className="w-4 h-4 text-blue-600" />
-                  India Heatmap
+            <div className="rounded-2xl border border-ink-100 bg-white shadow-soft p-4 md:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink-900">
+                  <MapIcon className="h-4 w-4 text-primary-600" />
+                  India heatmap
                 </h2>
-                <div className="text-xs text-slate-500 bg-slate-100 border border-slate-200 rounded-full px-3 py-1">
-                  Click a state to pin · Hover to inspect
+                <div className="rounded-full border border-ink-100 bg-surface-tint px-3 py-1 text-[10.5px] text-ink-500">
+                  Click a state to pin · hover to inspect
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-gradient-to-b from-slate-50 to-white border border-slate-200 p-3 md:p-4">
+              <div className="rounded-xl border border-ink-100 bg-surface-tint/40 p-3 md:p-4">
                 <ComposableMap
                   projectionConfig={{ scale: 980, center: [82.5, 23] }}
                   style={{ width: '100%', height: 'auto' }}
@@ -677,14 +682,14 @@ function GeographicalMap() {
               </div>
 
               <div className="mt-5">
-                <p className="text-xs font-semibold text-slate-500 mb-2">
-                  {compareMode ? 'Relative Delta Scale' : 'Beneficiary Intensity'}
+                <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">
+                  {compareMode ? 'Relative delta scale' : 'Beneficiary intensity'}
                 </p>
                 <div className={`h-3 rounded ${compareMode
                   ? 'bg-gradient-to-r from-[#7F1D1D] via-[#FCA5A5] via-40% to-[#BBF7D0] to-[#14532D]'
                   : 'bg-gradient-to-r from-[#E5E7EB] via-[#93C5FD] to-[#1E3A8A]'
                 }`} />
-                <div className="flex justify-between text-xs text-slate-500 mt-1">
+                <div className="mt-1 flex justify-between text-[10.5px] text-ink-400">
                   {compareMode ? (
                     <>
                       <span>-{formatNumber(maxAbsDelta)}</span>
@@ -700,29 +705,29 @@ function GeographicalMap() {
               </div>
             </div>
 
-            <div className="bg-white/95 backdrop-blur-sm rounded-3xl border border-white/40 shadow-[0_20px_40px_-24px_rgba(15,23,42,0.9)] p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <BarChart3 className="w-5 h-5 text-blue-600" />
-                <h2 className="text-lg font-semibold text-slate-800">Trend / Comparative Distribution</h2>
+            <div className="rounded-2xl border border-ink-100 bg-white shadow-soft p-6">
+              <div className="mb-4 flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-primary-600" />
+                <h2 className="text-[15px] font-semibold text-ink-900">Trend and distribution</h2>
               </div>
 
               {categoryTrend.length > 0 ? (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {categoryTrend.map((item) => {
                     const widthPct = trendMax > 0 ? (item.value / trendMax) * 100 : 0
                     return (
-                      <div key={item.label} className="grid grid-cols-12 gap-3 items-center bg-slate-50/70 border border-slate-100 rounded-xl px-3 py-2.5">
-                        <div className="col-span-3 text-sm text-slate-600 font-medium">{item.label}</div>
-                        <div className="col-span-7 h-3 bg-slate-100 rounded-full overflow-hidden">
-                          <div className="h-full rounded-full bg-gradient-to-r from-blue-400 to-blue-700" style={{ width: `${widthPct}%` }} />
+                      <div key={item.label} className="grid grid-cols-12 items-center gap-3 rounded-xl border border-ink-100 bg-surface-tint/50 px-3 py-2.5">
+                        <div className="col-span-3 text-[12px] font-medium text-ink-600">{item.label}</div>
+                        <div className="col-span-7 h-2.5 overflow-hidden rounded-full bg-ink-100">
+                          <div className="h-full rounded-full bg-primary-600" style={{ width: `${widthPct}%` }} />
                         </div>
-                        <div className="col-span-2 text-sm text-right font-semibold text-slate-700">{formatNumber(item.value)}</div>
+                        <div className="col-span-2 text-right text-[12px] font-semibold tabular text-ink-800">{formatNumber(item.value)}</div>
                       </div>
                     )
                   })}
                 </div>
               ) : (
-                <div className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <div className="rounded-xl border border-ink-100 bg-surface-tint/50 p-4 text-[12px] text-ink-500">
                   No year-wise records available for this category. Showing state distribution only.
                 </div>
               )}
@@ -730,31 +735,31 @@ function GeographicalMap() {
           </div>
 
           <div className="xl:col-span-4 space-y-6">
-            <div className="bg-white/95 backdrop-blur-sm rounded-3xl border border-white/40 shadow-[0_20px_40px_-24px_rgba(15,23,42,0.9)] p-5">
-              <div className="flex items-center gap-2 mb-3">
-                <Info className="w-4 h-4 text-blue-600" />
-                <h3 className="font-semibold text-slate-800">State Focus</h3>
+            <div className="rounded-2xl border border-ink-100 bg-white shadow-soft p-5">
+              <div className="mb-3 flex items-center gap-2">
+                <Info className="h-4 w-4 text-primary-600" />
+                <h3 className="text-[13px] font-semibold text-ink-900">State focus</h3>
               </div>
               {activeStateData ? (
                 <div className="space-y-3">
-                  <p className="text-xl font-bold text-slate-900">{activeStateData.state}</p>
-                  <div className="bg-blue-50 border border-blue-100 rounded-xl p-3">
-                    <p className="text-xs text-blue-700">Beneficiaries</p>
-                    <p className="text-2xl font-bold text-blue-900">{formatNumber(activeStateData.value)}</p>
+                  <p className="text-[18px] font-semibold text-ink-950">{activeStateData.state}</p>
+                  <div className="rounded-xl border border-primary-100 bg-primary-50/60 p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-primary-700">Beneficiaries</p>
+                    <p className="mt-0.5 text-2xl font-semibold tabular text-primary-900">{formatNumber(activeStateData.value)}</p>
                   </div>
                   {compareMode && (
-                    <div className={`rounded-xl p-3 border ${activeStateDelta >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
-                      <p className={`text-xs ${activeStateDelta >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
+                    <div className={`rounded-xl border p-3 ${activeStateDelta >= 0 ? 'border-emerald-200 bg-emerald-50' : 'border-rose-200 bg-rose-50'}`}>
+                      <p className={`text-[10px] font-semibold uppercase tracking-wide ${activeStateDelta >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                         Delta vs {CATEGORY_CONFIG[compareCategory].label}
                       </p>
-                      <p className={`text-xl font-bold ${activeStateDelta >= 0 ? 'text-emerald-800' : 'text-red-800'}`}>
+                      <p className={`mt-0.5 text-xl font-semibold tabular ${activeStateDelta >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>
                         {activeStateDelta >= 0 ? '+' : ''}{formatNumber(activeStateDelta)}
                       </p>
                     </div>
                   )}
-                  <div className="text-sm text-slate-600">
+                  <div className="text-[11.5px] text-ink-500">
                     Share of selected category:{' '}
-                    <span className="font-semibold text-slate-800">
+                    <span className="font-semibold text-ink-800">
                       {totalBeneficiaries > 0
                         ? `${((activeStateData.value / totalBeneficiaries) * 100).toFixed(2)}%`
                         : '0.00%'}
@@ -762,46 +767,46 @@ function GeographicalMap() {
                   </div>
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">
-                  Hover on map or click a state to view granular contribution and share.
+                <p className="text-[11.5px] leading-relaxed text-ink-500">
+                  Hover on the map or click a state to view its contribution and share.
                 </p>
               )}
             </div>
 
             {compareMode && (
-              <div className="bg-white/95 backdrop-blur-sm rounded-3xl border border-white/40 shadow-[0_20px_40px_-24px_rgba(15,23,42,0.9)] p-5">
-                <h3 className="font-semibold text-slate-800 mb-4">
-                  Compare Insights ({CATEGORY_CONFIG[activeCategory].label} vs {CATEGORY_CONFIG[compareCategory].label})
+              <div className="rounded-2xl border border-ink-100 bg-white shadow-soft p-5">
+                <h3 className="mb-4 text-[13px] font-semibold text-ink-900">
+                  Compare insights ({CATEGORY_CONFIG[activeCategory].label} vs {CATEGORY_CONFIG[compareCategory].label})
                 </h3>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-emerald-700 mb-2">Top Gainers</p>
+                    <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-wide text-emerald-700">Top gainers</p>
                     <div className="space-y-2">
                       {gainers.map((entry) => (
                         <button
                           key={`g_${entry.state}`}
                           onClick={() => setPinnedState(entry.state)}
-                          className="w-full text-left text-xs rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-2 hover:bg-emerald-100 transition"
+                          className="w-full rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-2 text-left text-[11px] transition hover:bg-emerald-100"
                         >
-                          <p className="font-semibold text-emerald-900 truncate">{entry.state}</p>
-                          <p className="text-emerald-700">+{formatNumber(entry.delta)}</p>
+                          <p className="truncate font-semibold text-emerald-900">{entry.state}</p>
+                          <p className="tabular text-emerald-700">+{formatNumber(entry.delta)}</p>
                         </button>
                       ))}
                     </div>
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold text-red-700 mb-2">Top Decliners</p>
+                    <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-wide text-rose-700">Top decliners</p>
                     <div className="space-y-2">
                       {decliners.map((entry) => (
                         <button
                           key={`d_${entry.state}`}
                           onClick={() => setPinnedState(entry.state)}
-                          className="w-full text-left text-xs rounded-lg border border-red-100 bg-red-50 px-2.5 py-2 hover:bg-red-100 transition"
+                          className="w-full rounded-lg border border-rose-100 bg-rose-50 px-2.5 py-2 text-left text-[11px] transition hover:bg-rose-100"
                         >
-                          <p className="font-semibold text-red-900 truncate">{entry.state}</p>
-                          <p className="text-red-700">{formatNumber(entry.delta)}</p>
+                          <p className="truncate font-semibold text-rose-900">{entry.state}</p>
+                          <p className="tabular text-rose-700">{formatNumber(entry.delta)}</p>
                         </button>
                       ))}
                     </div>
@@ -810,28 +815,28 @@ function GeographicalMap() {
               </div>
             )}
 
-            <div className="bg-white/95 backdrop-blur-sm rounded-3xl border border-white/40 shadow-[0_20px_40px_-24px_rgba(15,23,42,0.9)] p-5">
-              <h3 className="font-semibold text-slate-800 mb-4">Top Performing States</h3>
-              <div className="space-y-2">
+            <div className="rounded-2xl border border-ink-100 bg-white shadow-soft p-5">
+              <h3 className="mb-4 text-[13px] font-semibold text-ink-900">Top performing states</h3>
+              <div className="space-y-1.5">
                 {sortedDataset.slice(0, 8).map((entry, index) => (
                   <button
                     key={entry.state}
                     onClick={() => setPinnedState(entry.state)}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-transparent hover:bg-slate-50 hover:border-slate-200 text-left transition"
+                    className="flex w-full items-center justify-between rounded-xl border border-transparent p-2.5 text-left transition hover:border-ink-100 hover:bg-surface-tint/60"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-400 w-5">{index + 1}</span>
-                      <span className="text-sm text-slate-700">{entry.state}</span>
+                      <span className="w-5 text-[10.5px] font-semibold tabular text-ink-400">{index + 1}</span>
+                      <span className="text-[12px] text-ink-700">{entry.state}</span>
                     </div>
-                    <span className="text-sm font-semibold text-blue-700">{formatNumber(entry.value)}</span>
+                    <span className="text-[12px] font-semibold tabular text-primary-700">{formatNumber(entry.value)}</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="bg-white/95 backdrop-blur-sm rounded-3xl border border-white/40 shadow-[0_20px_40px_-24px_rgba(15,23,42,0.9)] p-5">
-              <h3 className="font-semibold text-slate-800 mb-4">Analytical Summary</h3>
-              <div className="space-y-3 text-sm">
+            <div className="rounded-2xl border border-ink-100 bg-white shadow-soft p-5">
+              <h3 className="mb-4 text-[13px] font-semibold text-ink-900">Analytical summary</h3>
+              <div className="space-y-2.5 text-[12px]">
                 <SummaryRow
                   icon={ArrowUpRight}
                   label="Highest"
@@ -857,29 +862,29 @@ function GeographicalMap() {
           </div>
         </div>
 
-        <div className="bg-white/95 backdrop-blur-sm rounded-3xl border border-white/40 shadow-[0_20px_40px_-24px_rgba(15,23,42,0.9)] p-6">
-          <h2 className="text-lg font-semibold text-slate-800 mb-4">State Table (Ranked)</h2>
-          <div className="overflow-auto max-h-[420px] border border-slate-200 rounded-2xl">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-gradient-to-r from-slate-50 to-blue-50 border-b border-slate-200 z-10">
+        <div className="rounded-2xl border border-ink-100 bg-white shadow-soft p-6">
+          <h2 className="mb-4 text-[15px] font-semibold text-ink-900">State table (ranked)</h2>
+          <div className="max-h-[420px] overflow-auto rounded-xl border border-ink-100">
+            <table className="w-full text-[12px]">
+              <thead className="sticky top-0 z-10 border-b border-ink-100 bg-surface-tint">
                 <tr>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600">Rank</th>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600">State / UT</th>
-                  <th className="text-right px-4 py-3 font-semibold text-slate-600">Beneficiaries</th>
-                  <th className="text-right px-4 py-3 font-semibold text-slate-600">Share</th>
+                  <th className="px-4 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">Rank</th>
+                  <th className="px-4 py-2.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">State / UT</th>
+                  <th className="px-4 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">Beneficiaries</th>
+                  <th className="px-4 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">Share</th>
                 </tr>
               </thead>
               <tbody>
                 {sortedDataset.map((entry, idx) => (
                   <tr
                     key={entry.state}
-                    className="border-b border-slate-100 hover:bg-blue-50/40 transition cursor-pointer"
+                    className="cursor-pointer border-b border-ink-100 transition hover:bg-primary-50/40"
                     onClick={() => setPinnedState(entry.state)}
                   >
-                    <td className="px-4 py-3 text-slate-500">#{idx + 1}</td>
-                    <td className="px-4 py-3 text-slate-700 font-medium">{entry.state}</td>
-                    <td className="px-4 py-3 text-right text-slate-800 font-semibold">{formatNumber(entry.value)}</td>
-                    <td className="px-4 py-3 text-right text-slate-600">
+                    <td className="px-4 py-2.5 tabular text-ink-400">#{idx + 1}</td>
+                    <td className="px-4 py-2.5 font-medium text-ink-700">{entry.state}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold tabular text-ink-900">{formatNumber(entry.value)}</td>
+                    <td className="px-4 py-2.5 text-right tabular text-ink-500">
                       {totalBeneficiaries > 0 ? `${((entry.value / totalBeneficiaries) * 100).toFixed(2)}%` : '0.00%'}
                     </td>
                   </tr>
@@ -892,74 +897,74 @@ function GeographicalMap() {
         {pinnedState && (
           <>
             <div
-              className="fixed inset-0 bg-slate-950/35 backdrop-blur-[1px] z-40"
+              className="fixed inset-0 z-40 bg-ink-950/25 backdrop-blur-[2px]"
               onClick={() => setPinnedState('')}
             />
-            <div className="fixed top-0 right-0 h-full w-full max-w-md bg-white z-50 shadow-[0_0_0_1px_rgba(148,163,184,0.2),-20px_0_40px_-16px_rgba(15,23,42,0.5)] p-6 overflow-y-auto">
-              <div className="flex items-center justify-between mb-4">
+            <div className="fixed right-0 top-0 z-50 h-full w-full max-w-md overflow-y-auto border-l border-ink-100 bg-white p-6 shadow-drawer">
+              <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-slate-500">State Drill-down</p>
-                  <h3 className="text-2xl font-bold text-slate-900">{pinnedState}</h3>
+                  <p className="eyebrow">State drill-down</p>
+                  <h3 className="mt-1 text-2xl font-semibold text-ink-950">{pinnedState}</h3>
                 </div>
                 <button
                   onClick={() => setPinnedState('')}
-                  className="p-2 rounded-lg hover:bg-slate-100 text-slate-500"
+                  className="rounded-lg p-2 text-ink-400 transition hover:bg-ink-50 hover:text-ink-700"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 mb-5">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-xs text-slate-500">Selected Category</p>
-                  <p className="text-lg font-bold text-slate-900">{CATEGORY_CONFIG[activeCategory].label}</p>
+              <div className="mb-5 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-ink-100 bg-surface-tint/60 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">Selected category</p>
+                  <p className="mt-0.5 text-[15px] font-semibold text-ink-900">{CATEGORY_CONFIG[activeCategory].label}</p>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-xs text-slate-500">Current Value</p>
-                  <p className="text-lg font-bold text-slate-900">{formatNumber(activeStateData?.value || 0)}</p>
+                <div className="rounded-xl border border-ink-100 bg-surface-tint/60 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">Current value</p>
+                  <p className="mt-0.5 text-[15px] font-semibold tabular text-ink-900">{formatNumber(activeStateData?.value || 0)}</p>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 p-4 mb-5">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-sm font-semibold text-slate-700">Trend Sparkline</p>
-                  <p className="text-xs text-slate-500">{stateSeries.length} points</p>
+              <div className="mb-5 rounded-2xl border border-ink-100 p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-[12.5px] font-semibold text-ink-800">Trend sparkline</p>
+                  <p className="text-[10.5px] text-ink-400">{stateSeries.length} points</p>
                 </div>
                 {stateSeries.length ? (
-                  <svg viewBox="0 0 280 90" className="w-full h-24">
+                  <svg viewBox="0 0 280 90" className="h-24 w-full">
                     <path
                       d={buildSparklinePath(stateSeries, 280, 90)}
                       fill="none"
-                      stroke="#2563EB"
+                      stroke="#2A3482"
                       strokeWidth="3"
                       strokeLinecap="round"
                     />
                   </svg>
                 ) : (
-                  <p className="text-sm text-slate-500">No trend available for selected view.</p>
+                  <p className="text-[12px] text-ink-500">No trend available for selected view.</p>
                 )}
 
-                <div className="mt-2 flex justify-between text-xs text-slate-500">
+                <div className="mt-2 flex justify-between text-[10.5px] text-ink-400">
                   <span>{stateSeries[0]?.label || '—'}</span>
                   <span>{stateSeries[stateSeries.length - 1]?.label || '—'}</span>
                 </div>
               </div>
 
               {compareMode && (
-                <div className="rounded-2xl border border-slate-200 p-4 mb-5">
-                  <p className="text-sm font-semibold text-slate-700 mb-3">
+                <div className="mb-5 rounded-2xl border border-ink-100 p-4">
+                  <p className="mb-3 text-[12.5px] font-semibold text-ink-800">
                     Comparison vs {CATEGORY_CONFIG[compareCategory].label}
                   </p>
-                  <div className="grid grid-cols-2 gap-3 mb-3">
+                  <div className="mb-3 grid grid-cols-2 gap-3">
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                      <p className="text-xs text-emerald-700">Delta</p>
-                      <p className={`text-lg font-bold ${activeStateDelta >= 0 ? 'text-emerald-800' : 'text-red-700'}`}>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Delta</p>
+                      <p className={`mt-0.5 text-lg font-semibold tabular ${activeStateDelta >= 0 ? 'text-emerald-800' : 'text-rose-700'}`}>
                         {activeStateDelta >= 0 ? '+' : ''}{formatNumber(activeStateDelta)}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <p className="text-xs text-slate-500">Compare Value</p>
-                      <p className="text-lg font-bold text-slate-900">
+                    <div className="rounded-xl border border-ink-100 bg-surface-tint/60 p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">Compare value</p>
+                      <p className="mt-0.5 text-lg font-semibold tabular text-ink-900">
                         {formatNumber(compareStateValueMap.get(pinnedState) || 0)}
                       </p>
                     </div>
@@ -967,12 +972,12 @@ function GeographicalMap() {
 
                   {compareSeries.length > 0 && (
                     <>
-                      <p className="text-xs text-slate-500 mb-2">Comparison trend</p>
-                      <svg viewBox="0 0 280 80" className="w-full h-20">
+                      <p className="mb-2 text-[10.5px] text-ink-400">Comparison trend</p>
+                      <svg viewBox="0 0 280 80" className="h-20 w-full">
                         <path
                           d={buildSparklinePath(compareSeries, 280, 80)}
                           fill="none"
-                          stroke="#0F766E"
+                          stroke="#175853"
                           strokeWidth="2.5"
                           strokeLinecap="round"
                         />
@@ -982,25 +987,25 @@ function GeographicalMap() {
                 </div>
               )}
 
-              <div className="rounded-2xl border border-slate-200 p-4">
-                <p className="text-sm font-semibold text-slate-700 mb-3">Quick Facts</p>
-                <div className="space-y-2 text-sm text-slate-600">
+              <div className="rounded-2xl border border-ink-100 p-4">
+                <p className="mb-3 text-[12.5px] font-semibold text-ink-800">Quick facts</p>
+                <div className="space-y-2 text-[11.5px] text-ink-500">
                   <p>
-                    National share: <span className="font-semibold text-slate-900">
+                    National share: <span className="font-semibold text-ink-900">
                       {totalBeneficiaries > 0 ? `${(((activeStateData?.value || 0) / totalBeneficiaries) * 100).toFixed(2)}%` : '0.00%'}
                     </span>
                   </p>
                   <p>
-                    Current rank: <span className="font-semibold text-slate-900">
+                    Current rank: <span className="font-semibold text-ink-900">
                       #{Math.max(sortedDataset.findIndex((entry) => entry.state === pinnedState) + 1, 0)}
                     </span>
                   </p>
                   <p>
-                    Category: <span className="font-semibold text-slate-900">{CATEGORY_CONFIG[activeCategory].label}</span>
+                    Category: <span className="font-semibold text-ink-900">{CATEGORY_CONFIG[activeCategory].label}</span>
                   </p>
                   {selectedPeriod && (
                     <p>
-                      Active period: <span className="font-semibold text-slate-900">{selectedPeriod}</span>
+                      Active period: <span className="font-semibold text-ink-900">{selectedPeriod}</span>
                     </p>
                   )}
                 </div>
@@ -1015,23 +1020,23 @@ function GeographicalMap() {
 
 function StatPill({ icon: Icon, label, value }) {
   return (
-    <div className="bg-white/85 border border-slate-200 rounded-2xl p-3 shadow-sm">
-      <div className="flex items-center gap-2 text-slate-500 text-xs mb-1 font-medium">
-        <Icon className="w-3.5 h-3.5" />
+    <div className="rounded-xl border border-ink-100 bg-surface-tint/60 p-3">
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+        <Icon className="h-3 w-3" />
         {label}
       </div>
-      <p className="text-slate-900 font-bold text-base md:text-lg truncate tracking-tight">{value}</p>
+      <p className="truncate text-base font-semibold tabular tracking-tight text-ink-900 md:text-lg">{value}</p>
     </div>
   )
 }
 
 function SummaryRow({ icon: Icon, label, value, positive = false }) {
   return (
-    <div className="flex items-start gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2">
-      <Icon className={`w-4 h-4 mt-0.5 ${positive ? 'text-emerald-600' : 'text-slate-500'}`} />
+    <div className="flex items-start gap-2 rounded-xl border border-ink-100 bg-surface-tint/50 px-3 py-2">
+      <Icon className={`mt-0.5 h-3.5 w-3.5 ${positive ? 'text-emerald-600' : 'text-ink-400'}`} />
       <div>
-        <p className="text-xs text-slate-500">{label}</p>
-        <p className="text-slate-700 font-medium leading-snug">{value}</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">{label}</p>
+        <p className="text-[11.5px] font-medium leading-snug text-ink-700">{value}</p>
       </div>
     </div>
   )

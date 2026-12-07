@@ -4,8 +4,10 @@ from .ai_agents_base import AIBaseAgent
 import json
 import re
 import os
+from datetime import datetime, timezone
 from PIL import Image
 import pytesseract
+from .evidence_reconciliation import extract_structured_evidence, reconcile_profile_evidence
 
 # Auto-detect Tesseract on Windows
 if os.name == 'nt':  # Windows
@@ -39,6 +41,10 @@ class DocumentValidationAgent(AIBaseAgent):
 
         # In-memory user uploads
         self.user_documents = {}
+        # Append-only observations for the current backend process. The API does
+        # not yet provide a stable user/session identifier for durable storage.
+        self.evidence_history = []
+        self.reconciliation_history = []
 
         agents_dir = os.path.dirname(os.path.abspath(__file__))
         project_root = os.path.dirname(agents_dir)
@@ -107,7 +113,7 @@ class DocumentValidationAgent(AIBaseAgent):
         scheme_rules = self.extract_required_documents(scheme_id, raw_documents_text)
         return scheme_rules.get("required_documents", {})
 
-    def validate_single_document(self, scheme_id: str, document_type: str, document_payload: dict) -> dict:
+    def validate_single_document(self, scheme_id: str, document_type: str, document_payload: dict, profile: dict | None = None) -> dict:
 
         required_docs = self.doc_rules.get(scheme_id, {}).get("required_documents", {})
 
@@ -123,6 +129,23 @@ class DocumentValidationAgent(AIBaseAgent):
             }
 
         status, reason, ocr_text, matched_keywords, confidence = self.validate_document_format(document_type, document_payload)
+
+        source_path = document_payload.get("file_path", "") if isinstance(document_payload, dict) else ""
+        extracted_evidence = extract_structured_evidence(
+            ocr_text,
+            document_type=document_type,
+            source=source_path,
+        )
+        self.evidence_history.append({
+            "scheme_id": str(scheme_id),
+            "document_type": document_type,
+            "source": {"kind": "document_upload", "file_path": source_path},
+            "timestamp": extracted_evidence[0]["timestamp"] if extracted_evidence else datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "document_validation": {"status": status, "reason": reason, "confidence": confidence},
+            "extracted_evidence": extracted_evidence,
+        })
+        reconciliation = reconcile_profile_evidence(profile, extracted_evidence)
+        self.reconciliation_history.append({"scheme_id": str(scheme_id), **reconciliation})
 
         self.user_documents.setdefault(scheme_id, {})
         self.user_documents[scheme_id][document_type] = {
@@ -140,9 +163,12 @@ class DocumentValidationAgent(AIBaseAgent):
             "status": status,
             "reason": reason,
             "ocr_text": ocr_text[:500] if ocr_text else "",
+            "ocr_text_full": ocr_text or "",
             "extracted_keywords": ocr_text.split() if ocr_text else [],
             "matched_keywords": matched_keywords,
-            "confidence": confidence
+            "confidence": confidence,
+            "extracted_evidence": extracted_evidence,
+            "reconciliation": reconciliation,
         }
 
     def get_document_validation_status(self, scheme_id: str) -> dict:

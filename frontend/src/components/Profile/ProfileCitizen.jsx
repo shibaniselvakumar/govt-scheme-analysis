@@ -1,18 +1,25 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
-  User,
   ArrowRight,
-  ShieldCheck,
-  Info,
-  MapPin,
+  BadgeIndianRupee,
   Briefcase,
-  IndianRupee
+  Check,
+  HelpCircle,
+  Info,
+  Loader2,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+  UserRound,
 } from 'lucide-react'
 import api from '../../utils/api'
-
-const DEV_MODE = true
-
+import { useApp } from '../../context/AppContext'
+import Button from '../ui/Button'
+import { Panel } from '../ui/Panel'
+import { ProgressRing } from '../ui/Progress'
+import { Badge } from '../ui/Badge'
+import { cx } from '../../lib/cx'
 
 const INDIAN_STATES = [
   'Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh',
@@ -22,337 +29,431 @@ const INDIAN_STATES = [
   'Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura',
   'Uttar Pradesh','Uttarakhand','West Bengal',
   'Andaman and Nicobar Islands','Chandigarh','Delhi',
-  'Jammu and Kashmir','Ladakh','Puducherry'
+  'Jammu and Kashmir','Ladakh','Puducherry',
 ]
 
 const OCCUPATIONS = [
   'Farmer','Fisherman','Construction Worker','Small Business Owner',
   'Teacher','Student','Housewife','Daily Wage Worker','Artisan',
-  'Self Employed','Other'
+  'Self Employed','Other',
 ]
 
-function ProfileCitizen({ onComplete }) {
-  const navigate = useNavigate()
-
-  const [showForm, setShowForm] = useState(false)
-  const [formData, setFormData] = useState({
-    name: '',
-    age: '',
-    gender: '',
-    state: '',
-    occupation: '',
-    monthly_income: ''
-  })
-  const [errors, setErrors] = useState({})
-
-  const useTestUser = async () => {
-    try {
-      const response = await api.get("/api/users/1") // fetch user ID 1
-      const user = response.data
-      setFormData({
-        name: user.name,
-        age: user.age,
-        gender: user.gender,
-        state: user.state,
-        occupation: user.occupation,
-        monthly_income: user.monthly_income
-      })
-      setShowForm(true) // show form with prefilled data
-    } catch (err) {
-      console.error(err)
-      alert("Test user not found")
-    }
-  }
-
-  const validate = () => {
-    const e = {}
-    if (!formData.name) e.name = 'Name required'
-    if (!formData.age || formData.age < 1) e.age = 'Valid age required'
-    if (!formData.gender) e.gender = 'Gender required'
-    if (!formData.state) e.state = 'State required'
-    if (!formData.occupation) e.occupation = 'Occupation required'
-    if (!formData.monthly_income) e.monthly_income = 'Income required'
-    setErrors(e)
-    return Object.keys(e).length === 0
-  }
-
- const handleSubmit = async (e) => {
-    e.preventDefault()
-
-    if (!validate()) return
-
-    const profile = {
-        ...formData,
-        age: Number(formData.age),
-        monthly_income: Number(formData.monthly_income)
-    }
-
-    try {
-        // Send data to Flask backend
-        const response = await api.post("/api/save-profile", profile)
-        if (response.data.status === "success") {
-            console.log("Profile saved with ID:", response.data.user_id)
-            onComplete(profile)
-            navigate("/relevant-schemes")
-        } else {
-            alert("Failed to save profile")
-        }
-    } catch (err) {
-        console.error(err)
-        alert("Error connecting to server")
-    }
+const EMPTY = {
+  name: '',
+  age: '',
+  gender: '',
+  state: '',
+  occupation: '',
+  monthly_income: '',
 }
 
+const fieldGroups = [
+  {
+    key: 'identity',
+    title: 'Identity',
+    description: 'Used for age and gender-based scheme rules.',
+    icon: UserRound,
+  },
+  {
+    key: 'location',
+    title: 'Location',
+    description: 'Determines whether central or state-specific schemes apply.',
+    icon: MapPin,
+  },
+  {
+    key: 'livelihood',
+    title: 'Livelihood',
+    description: 'Occupation unlocks livelihood-specific welfare programmes.',
+    icon: Briefcase,
+  },
+  {
+    key: 'income',
+    title: 'Income',
+    description: 'Compared with scheme income ceilings. Annualised internally.',
+    icon: BadgeIndianRupee,
+  },
+]
+
+export default function ProfileCitizen() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { userProfile, setUserProfile, addActivity } = useApp()
+  const intent = location.state?.intent
+
+  const [formData, setFormData] = useState(() => ({
+    name: userProfile?.name || '',
+    age: userProfile?.age || '',
+    gender: userProfile?.gender || '',
+    state: userProfile?.state || '',
+    occupation: userProfile?.occupation || '',
+    monthly_income: userProfile?.monthly_income || '',
+  }))
+  const [errors, setErrors] = useState({})
+  const [saving, setSaving] = useState(false)
+  const [serverError, setServerError] = useState('')
+  const [demoLoading, setDemoLoading] = useState(false)
+  const [notice, setNotice] = useState('')
+
+  const update = (field, value) => {
+    setFormData((current) => ({ ...current, [field]: value }))
+    setErrors((current) => ({ ...current, [field]: undefined }))
+  }
+
+  const completeness = useMemo(() => {
+    const required = ['name', 'age', 'gender', 'state', 'occupation', 'monthly_income']
+    const filled = required.filter((key) => String(formData[key] ?? '').trim() !== '').length
+    return Math.round((filled / required.length) * 100)
+  }, [formData])
+
+  const validate = () => {
+    const next = {}
+    if (!formData.name.trim()) next.name = 'Enter your full name.'
+    if (!formData.age || Number(formData.age) < 1 || Number(formData.age) > 125) {
+      next.age = 'Enter a valid age between 1 and 125.'
+    }
+    if (!formData.gender) next.gender = 'Select a gender.'
+    if (!formData.state) next.state = 'Select your state or union territory.'
+    if (!formData.occupation) next.occupation = 'Select your occupation.'
+    if (formData.monthly_income === '' || Number(formData.monthly_income) < 0) {
+      next.monthly_income = 'Enter your monthly income.'
+    }
+    setErrors(next)
+    return Object.keys(next).length === 0
+  }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    if (!validate()) return
+    const profile = {
+      ...formData,
+      name: formData.name.trim(),
+      age: Number(formData.age),
+      monthly_income: Number(formData.monthly_income),
+    }
+    setSaving(true)
+    setServerError('')
+    try {
+      // Bound the wait: if the backend or its database is down the request
+      // should surface an error instead of leaving the button spinning.
+      const response = await api.post('/api/save-profile', profile, { timeout: 25000 })
+      if (response.data.status === 'success') {
+        const saved = { ...profile, user_id: response.data.user_id }
+        setUserProfile(saved)
+        addActivity({
+          id: `profile-${response.data.user_id}`,
+          kind: 'profile',
+          title: 'Eligibility profile saved',
+          detail: `${profile.name} · ${profile.state} · ${profile.occupation} · ₹${Number(profile.monthly_income).toLocaleString('en-IN')}/month`,
+          timestamp: new Date().toISOString(),
+        })
+        navigate('/relevant-schemes')
+      } else {
+        setServerError('The profile could not be saved. Please try again.')
+      }
+    } catch (error) {
+      const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+      setServerError(
+        timedOut
+          ? 'The profile service took too long to respond. Check that the backend and its database are running, then try again.'
+          : error.response?.data?.error || 'Could not reach the profile service. Check that the backend is running.',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const loadDemoProfile = async () => {
+    setDemoLoading(true)
+    setServerError('')
+    try {
+      const response = await api.get('/api/users/1')
+      const user = response.data
+      setFormData({
+        name: user.name || '',
+        age: user.age ?? '',
+        gender: user.gender || '',
+        state: user.state || '',
+        occupation: user.occupation || '',
+        monthly_income: user.monthly_income ?? '',
+      })
+      setErrors({})
+      setNotice('Demo profile loaded. Review the values, then save to continue.')
+    } catch {
+      setServerError('Demo profile is unavailable. You can still enter your details manually.')
+    } finally {
+      setDemoLoading(false)
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100">
-
-      {/* floating test-user button (corner) */}
-      {DEV_MODE && (
-        <button
-          onClick={useTestUser}
-          className="fixed top-6 right-6 z-[9999]
-            bg-green-600 hover:bg-green-700
-            text-white px-4 py-2 rounded-full
-            shadow-lg transition"
-        >
-          Use Test User
-        </button>
-      )}
-
-      {/* HERO / CONTEXT */}
-      {!showForm && (
-        <section className="max-w-7xl mx-auto px-6 py-24 grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
-
-          {/* LEFT */}
-          <div>
-            <div className="inline-flex items-center gap-3 mb-6 px-4 py-2 
-              rounded-full bg-blue-100 text-blue-700 text-sm font-semibold">
-              Citizen Onboarding
-            </div>
-
-            <h1 className="text-5xl font-bold text-blue-900 mb-6 leading-tight">
-              One Profile. <br />
-              <span className="text-blue-600">
-                All Schemes You Deserve.
-              </span>
-            </h1>
-
-            <p className="text-lg text-blue-800 max-w-xl mb-10">
-              Government benefits are often missed due to lack of clarity.
-              This platform helps you understand what you are eligible for —
-              clearly, correctly, and without confusion.
-            </p>
-
-            <button
-              onClick={() => setShowForm(true)}
-              className="bg-blue-600 hover:bg-blue-700 text-white 
-                px-10 py-4 rounded-xl font-semibold text-lg
-                shadow-lg hover:shadow-xl transition-all"
-            >
-              Begin Profile Setup
-            </button>
-          </div>
-
-          {/* RIGHT — VALUE PANELS */}
-          <div className="space-y-6">
-            {[
-              {
-                icon: MapPin,
-                title: 'Location-aware',
-                desc: 'Considers central and state-specific schemes'
-              },
-              {
-                icon: Briefcase,
-                title: 'Occupation-specific',
-                desc: 'Understands livelihood-based eligibility'
-              },
-              {
-                icon: ShieldCheck,
-                title: 'Privacy-first',
-                desc: 'No submission without your explicit consent'
-              }
-            ].map((item, i) => (
-              <div
-                key={i}
-                className="bg-white border border-blue-200 rounded-xl p-6 shadow-sm"
-              >
-                <item.icon className="text-blue-500 mb-3" />
-                <h3 className="font-semibold text-blue-900 mb-1">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-blue-700">
-                  {item.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* FORM SECTION */}
-      {showForm && (
-        <section className="max-w-4xl mx-auto px-6 py-20 animate-slideUp">
-
-          <form
-            onSubmit={handleSubmit}
-            className="bg-white rounded-3xl shadow-2xl p-12 space-y-10"
-          >
-
-            {/* FORM HEADER */}
-            <div className="text-center">
-              <div className="w-20 h-20 bg-blue-600 rounded-2xl 
-                flex items-center justify-center mx-auto mb-6">
-                <User className="text-white w-10 h-10" />
-              </div>
-
-              <h2 className="text-3xl font-bold text-blue-900 mb-2">
-                Citizen Profile
-              </h2>
-              <p className="text-blue-600">
-                This information helps us guide you accurately
+    <div className="bg-surface">
+      {/* HEADER */}
+      <div className="border-b border-ink-100 bg-white">
+        <div className="container-page py-10 lg:py-12">
+          <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+            <div>
+              <p className="eyebrow">Step 1 · Eligibility profile</p>
+              <h1 className="mt-2 max-w-2xl text-display-md text-ink-950">
+                Tell us enough to find the right support.
+              </h1>
+              <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-ink-500">
+                This is not a database form. Each answer maps to a specific eligibility rule. You can change any value
+                later, and nothing is submitted to a scheme without your review.
               </p>
             </div>
-
-            {/* BASIC IDENTITY */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-
+            <div className="flex items-center gap-3 rounded-2xl border border-ink-100 bg-surface-tint/60 p-3 pr-5">
+              <ProgressRing value={completeness} size={58} stroke={5}>
+                <span className="text-[12px] font-semibold">{completeness}%</span>
+              </ProgressRing>
               <div>
-                <label className="text-sm font-medium text-gray-700">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  className="input-field mt-2"
-                  value={formData.name}
-                  onChange={e =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                />
-                {errors.name && (
-                  <p className="text-red-500 text-sm mt-1">{errors.name}</p>
+                <p className="text-[12px] font-semibold text-ink-800">Profile completeness</p>
+                <p className="text-[11px] text-ink-500">6 fields determine your matches</p>
+              </div>
+            </div>
+          </div>
+
+          {intent && (
+            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
+              <p className="text-[12.5px] leading-relaxed text-teal-900">
+                <span className="font-semibold">Your starting point:</span> “{intent}”. Add the profile details below
+                and the discovery step will search from there.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="container-page py-8 lg:py-10">
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* NARRATIVE */}
+          <aside className="lg:col-span-4">
+            <div className="space-y-3 lg:sticky lg:top-24">
+              <Panel className="p-5">
+                <h2 className="text-[14px] font-semibold text-ink-900">How your answers are used</h2>
+                <ul className="mt-4 space-y-3.5">
+                  {fieldGroups.map((group) => {
+                    const Icon = group.icon
+                    return (
+                      <li key={group.key} className="flex gap-3">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-ink-100 bg-surface-tint text-primary-700">
+                          <Icon className="h-3.5 w-3.5" strokeWidth={1.9} />
+                        </span>
+                        <div>
+                          <p className="text-[12px] font-semibold text-ink-800">{group.title}</p>
+                          <p className="mt-0.5 text-[11px] leading-relaxed text-ink-500">{group.description}</p>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </Panel>
+
+              <div className="rounded-2xl border border-ink-100 bg-white p-5">
+                <div className="flex items-center gap-2 text-[12px] font-semibold text-ink-800">
+                  <ShieldCheck className="h-4 w-4 text-teal-600" /> What happens next
+                </div>
+                <ol className="mt-3 space-y-2.5 text-[11.5px] leading-relaxed text-ink-500">
+                  <li className="flex gap-2"><span className="font-mono text-[10px] text-ink-300">01</span>We retrieve relevant schemes from the indexed corpus.</li>
+                  <li className="flex gap-2"><span className="font-mono text-[10px] text-ink-300">02</span>Structured eligibility rules are evaluated against this profile.</li>
+                  <li className="flex gap-2"><span className="font-mono text-[10px] text-ink-300">03</span>You choose which eligible schemes to take forward.</li>
+                </ol>
+              </div>
+
+              <div className="flex items-start gap-2.5 rounded-xl border border-ink-100 bg-surface-tint/60 px-4 py-3">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" />
+                <p className="text-[11px] leading-relaxed text-ink-500">
+                  Your profile is stored so you can return to it. No scheme application is submitted automatically.
+                </p>
+              </div>
+            </div>
+          </aside>
+
+          {/* FORM */}
+          <div className="lg:col-span-8">
+            <form onSubmit={handleSubmit} noValidate>
+              <Panel className="overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-5 py-4 sm:px-6">
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-ink-900">Eligibility profile</h2>
+                    <p className="mt-0.5 text-[11.5px] text-ink-500">All fields are required for accurate matching.</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={loadDemoProfile}
+                    disabled={demoLoading}
+                  >
+                    {demoLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                    Load demo profile
+                  </Button>
+                </div>
+
+                {notice && (
+                  <div role="status" className="border-b border-teal-100 bg-teal-50 px-5 py-2.5 text-[12px] text-teal-800 sm:px-6">
+                    {notice}
+                  </div>
                 )}
-              </div>
+                {serverError && (
+                  <div role="alert" className="border-b border-rose-100 bg-rose-50 px-5 py-2.5 text-[12px] text-rose-700 sm:px-6">
+                    {serverError}
+                  </div>
+                )}
 
-              <div>
-                <label className="text-sm font-medium text-gray-700">
-                  Age *
-                </label>
-                <input
-                  type="number"
-                  className="input-field mt-2"
-                  value={formData.age}
-                  onChange={e =>
-                    setFormData({ ...formData, age: e.target.value })
-                  }
-                />
-              </div>
+                <div className="space-y-7 px-5 py-6 sm:px-6">
+                  {/* IDENTITY */}
+                  <section>
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-tint font-mono text-[10px] text-ink-400">01</span>
+                      <h3 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-ink-500">Identity</h3>
+                    </div>
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="name" className="label">Full name</label>
+                        <input
+                          id="name"
+                          className={cx('field', errors.name && 'field-error')}
+                          value={formData.name}
+                          onChange={(event) => update('name', event.target.value)}
+                          placeholder="As printed on official documents"
+                          autoComplete="name"
+                        />
+                        {errors.name && <p className="mt-1 text-[11px] text-rose-600">{errors.name}</p>}
+                      </div>
+                      <div>
+                        <label htmlFor="age" className="label">Age</label>
+                        <input
+                          id="age"
+                          type="number"
+                          min="1"
+                          max="125"
+                          className={cx('field tabular', errors.age && 'field-error')}
+                          value={formData.age}
+                          onChange={(event) => update('age', event.target.value)}
+                          placeholder="e.g. 42"
+                        />
+                        {errors.age && <p className="mt-1 text-[11px] text-rose-600">{errors.age}</p>}
+                      </div>
+                    </div>
 
-            </div>
+                    <div className="mt-4">
+                      <span className="label">Gender</span>
+                      <div className="mt-1.5 grid grid-cols-3 gap-2">
+                        {['Male', 'Female', 'Other'].map((option) => {
+                          const selected = formData.gender === option
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() => update('gender', option)}
+                              aria-pressed={selected}
+                              className={cx(
+                                'flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-[12.5px] font-medium transition',
+                                selected
+                                  ? 'border-primary-300 bg-primary-50 text-primary-800'
+                                  : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300',
+                              )}
+                            >
+                              {selected && <Check className="h-3.5 w-3.5" />}
+                              {option}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      {errors.gender && <p className="mt-1 text-[11px] text-rose-600">{errors.gender}</p>}
+                    </div>
+                  </section>
 
-            {/* DEMOGRAPHICS */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                  <div className="divider" />
 
-              <div>
-                <label className="text-sm font-medium text-gray-700">
-                  Gender *
-                </label>
-                <select
-                  className="input-field mt-2"
-                  value={formData.gender}
-                  onChange={e =>
-                    setFormData({ ...formData, gender: e.target.value })
-                  }
-                >
-                  <option value="">Select</option>
-                  <option>Male</option>
-                  <option>Female</option>
-                  <option>Other</option>
-                </select>
-              </div>
+                  {/* LOCATION + LIVELIHOOD */}
+                  <section>
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-tint font-mono text-[10px] text-ink-400">02</span>
+                      <h3 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-ink-500">Location & livelihood</h3>
+                    </div>
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="state" className="label">State / union territory</label>
+                        <select
+                          id="state"
+                          className={cx('field', errors.state && 'field-error')}
+                          value={formData.state}
+                          onChange={(event) => update('state', event.target.value)}
+                        >
+                          <option value="">Select your state</option>
+                          {INDIAN_STATES.map((state) => <option key={state} value={state}>{state}</option>)}
+                        </select>
+                        {errors.state && <p className="mt-1 text-[11px] text-rose-600">{errors.state}</p>}
+                        <p className="hint">State schemes are checked alongside central schemes.</p>
+                      </div>
+                      <div>
+                        <label htmlFor="occupation" className="label">Occupation</label>
+                        <select
+                          id="occupation"
+                          className={cx('field', errors.occupation && 'field-error')}
+                          value={formData.occupation}
+                          onChange={(event) => update('occupation', event.target.value)}
+                        >
+                          <option value="">Select your occupation</option>
+                          {OCCUPATIONS.map((occupation) => <option key={occupation} value={occupation}>{occupation}</option>)}
+                        </select>
+                        {errors.occupation && <p className="mt-1 text-[11px] text-rose-600">{errors.occupation}</p>}
+                        <p className="hint">Choose the closest match if your work is seasonal.</p>
+                      </div>
+                    </div>
+                  </section>
 
-              <div>
-                <label className="text-sm font-medium text-gray-700">
-                  State *
-                </label>
-                <select
-                  className="input-field mt-2"
-                  value={formData.state}
-                  onChange={e =>
-                    setFormData({ ...formData, state: e.target.value })
-                  }
-                >
-                  <option value="">Select</option>
-                  {INDIAN_STATES.map(s => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
+                  <div className="divider" />
 
-              <div>
-                <label className="text-sm font-medium text-gray-700">
-                  Occupation *
-                </label>
-                <select
-                  className="input-field mt-2"
-                  value={formData.occupation}
-                  onChange={e =>
-                    setFormData({ ...formData, occupation: e.target.value })
-                  }
-                >
-                  <option value="">Select</option>
-                  {OCCUPATIONS.map(o => (
-                    <option key={o}>{o}</option>
-                  ))}
-                </select>
-              </div>
+                  {/* INCOME */}
+                  <section>
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-tint font-mono text-[10px] text-ink-400">03</span>
+                      <h3 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-ink-500">Household income</h3>
+                    </div>
+                    <div className="mt-3 max-w-sm">
+                      <label htmlFor="income" className="label">Your monthly income</label>
+                      <div className="relative mt-1.5">
+                        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-medium text-ink-400">₹</span>
+                        <input
+                          id="income"
+                          type="number"
+                          min="0"
+                          className={cx('field tabular pl-7', errors.monthly_income && 'field-error')}
+                          value={formData.monthly_income}
+                          onChange={(event) => update('monthly_income', event.target.value)}
+                          placeholder="e.g. 18000"
+                        />
+                      </div>
+                      {errors.monthly_income && <p className="mt-1 text-[11px] text-rose-600">{errors.monthly_income}</p>}
+                      <p className="hint">
+                        Use your personal monthly income. The system annualises it internally for comparison with
+                        scheme ceilings and certificates.
+                      </p>
+                    </div>
+                  </section>
+                </div>
 
-            </div>
-
-            {/* INCOME */}
-            <div>
-              <label className="text-sm font-medium text-gray-700">
-                Monthly Income (₹) *
-              </label>
-              <div className="relative mt-2">
-                <IndianRupee className="absolute left-3 top-3 text-gray-400 w-4 h-4" />
-                <input
-                  type="number"
-                  className="input-field pl-9"
-                  value={formData.monthly_income}
-                  onChange={e =>
-                    setFormData({
-                      ...formData,
-                      monthly_income: e.target.value
-                    })
-                  }
-                />
-              </div>
-            </div>
-
-            {/* TRUST FOOTER */}
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 text-sm text-blue-800 flex gap-3">
-              <Info className="w-5 h-5 mt-0.5" />
-              Your information is used only to check eligibility.
-              No scheme application is submitted automatically.
-            </div>
-
-            {/* SUBMIT */}
-            <button
-              type="submit"
-              className="w-full bg-blue-600 hover:bg-blue-700 
-                text-white py-4 rounded-xl font-semibold text-lg
-                flex items-center justify-center gap-2"
-            >
-              Discover Schemes For Me
-              <ArrowRight />
-            </button>
-
-          </form>
-        </section>
-      )}
+                <div className="flex flex-col gap-3 border-t border-ink-100 bg-surface-tint/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                  <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-500">
+                    <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" />
+                    You will see every scheme result before choosing to continue.
+                  </p>
+                  <Button type="submit" size="lg" disabled={saving} className="shrink-0">
+                    {saving ? (
+                      <><Loader2 className="h-4 w-4 animate-spin" /> Saving profile…</>
+                    ) : (
+                      <>Discover my schemes <ArrowRight className="h-4 w-4" /></>
+                    )}
+                  </Button>
+                </div>
+              </Panel>
+            </form>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
-
-export default ProfileCitizen

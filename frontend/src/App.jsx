@@ -1,136 +1,98 @@
-import { useState } from 'react'
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { useEffect } from 'react'
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Header from './components/Header'
 import Footer from './components/Footer'
 import HomePage from './components/Home/HomePage'
 import ProfilePage from './components/Profile/ProfilePage'
 import SchemesPage from './components/RelevantSchemes/SchemesPage'
 import EligibleSchemesPage from './components/EligibleSchemes/EligibleSchemesPage'
-
 import DocumentValidationPage from './components/DocumentValidation/DocumentValidationPage'
 import GuidancePage from './components/PathwayGeneration/GuidancePage'
 import GeographicalMap from './components/GeographicalMap'
 import Dashboard from './components/Dashboard'
 import SystemUIPage from './components/SystemUI/SystemUIPage'
+import ActivityDrawer from './components/ui/ActivityDrawer'
+import JourneyRail from './components/ui/JourneyRail'
+import { AppProvider, useApp } from './context/AppContext'
+import { supportsSystemView } from './lib/systemView'
 
-function App() {
-  const [userProfile, setUserProfile] = useState(null)
-  const [selectedSchemes, setSelectedSchemes] = useState([])
-  const [eligibleSchemes, setEligibleSchemes] = useState([])
-  const [eligibilityOutputs, setEligibilityOutputs] = useState({})
-  const [uploadedDocuments, setUploadedDocuments] = useState({})
-  const [guidanceData, setGuidanceData] = useState([])
+const RAIL_ROUTES = ['/relevant-schemes', '/eligible-schemes', '/documents', '/guidance']
+
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [pathname])
+  return null
+}
+
+function AppShell() {
+  const location = useLocation()
+  const { hasProfile, selectedSchemes, eligibleSchemes, viewMode, setViewMode } = useApp()
+  const showRail = RAIL_ROUTES.includes(location.pathname) && viewMode !== 'system'
+
+  useEffect(() => {
+    if (viewMode === 'system' && !supportsSystemView(location.pathname)) {
+      setViewMode('citizen')
+    }
+  }, [location.pathname, viewMode, setViewMode])
 
   return (
-    <Router>
-      <div className="flex flex-col min-h-screen">
-        {/* Header */}
-        <Header />
+    <div className="flex min-h-screen flex-col bg-surface">
+      <ScrollToTop />
+      <Header />
+      {showRail && <JourneyRail />}
+      <main className="flex-1">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route
+            path="/relevant-schemes"
+            element={hasProfile ? <SchemesPage /> : <Navigate to="/profile" replace />}
+          />
+          <Route
+            path="/eligible-schemes"
+            element={hasProfile ? <EligibleSchemesPage /> : <Navigate to="/profile" replace />}
+          />
+          <Route
+            path="/documents"
+            element={
+              hasProfile && selectedSchemes.length > 0 ? (
+                <DocumentValidationPage />
+              ) : (
+                <Navigate to={hasProfile ? '/eligible-schemes' : '/profile'} replace />
+              )
+            }
+          />
+          <Route
+            path="/guidance"
+            element={
+              hasProfile && eligibleSchemes.length > 0 ? (
+                <GuidancePage />
+              ) : (
+                <Navigate to={hasProfile ? '/eligible-schemes' : '/profile'} replace />
+              )
+            }
+          />
+          <Route path="/map" element={<GeographicalMap />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/system-ui" element={<SystemUIPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      <Footer />
+      <ActivityDrawer />
+    </div>
+  )
+}
 
-        {/* Main content */}
-        <main className="flex-grow">
-          <Routes>
-            {/* Home page */}
-            <Route path="/" element={<HomePage />} />
-
-            {/* User Profile */}
-            <Route 
-              path="/profile" 
-              element={<ProfilePage onComplete={setUserProfile} />}
-            />
-
-            {/* Relevant Schemes */}
-           <Route
-              path="/relevant-schemes"
-              element={
-                userProfile ? (
-                  <SchemesPage userProfile={userProfile} />
-                ) : (
-                  <Navigate to="/profile" replace />
-                )
-              }
-            />
-
-           <Route 
-              path="/eligible-schemes" 
-              element={
-                userProfile ? (
-                  <EligibleSchemesPage 
-                    userProfile={userProfile}
-                    onSelect={(schemes) => {
-                      setSelectedSchemes(schemes)
-                      setEligibleSchemes(schemes)
-                    }}
-                  />
-                ) : (
-                  <Navigate to="/profile" replace />
-                )
-              } 
-            />
-
-            {/* Document Upload */}
-            <Route 
-              path="/documents" 
-              element={
-                selectedSchemes.length > 0 && userProfile ? (
-                  <DocumentValidationPage 
-                    schemes={selectedSchemes}
-                    eligibilityOutputs={eligibilityOutputs}
-                    userProfile={userProfile}
-                    onComplete={(result) => {
-                      setUploadedDocuments(result.documents || {})
-                      setGuidanceData(result.guidanceData)
-                    }}
-                  />
-                ) : (
-                  <Navigate to="/schemes" replace />
-                )
-              } 
-            />
-
-            {/* Pathway Generation - NEW SYSTEM UI */}
-            <Route 
-              path="/guidance" 
-              element={
-                eligibleSchemes.length > 0 && userProfile ? (
-                  <GuidancePage 
-                    userProfile={userProfile}
-                    eligibleSchemes={eligibleSchemes}
-                  />
-                ) : (
-                  <Navigate to="/eligible-schemes" replace />
-                )
-              }
-            />
-
-            {/* Map */}
-            <Route path="/map" element={<GeographicalMap />} />
-
-            {/* Dashboard */}
-            <Route 
-              path="/dashboard" 
-              element={
-                <Dashboard 
-                  userProfile={userProfile}
-                  selectedSchemes={selectedSchemes}
-                  guidanceData={guidanceData}
-                />
-              } 
-            />
-
-            {/* Catch all unknown routes */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-
-            {/* System UI for live demo */}
-            <Route path="/system-ui" element={<SystemUIPage />} />
-
-          </Routes>
-        </main>
-
-        {/* Footer */}
-        <Footer />
-      </div>
-    </Router>
+function App() {
+  return (
+    <AppProvider>
+      <Router>
+        <AppShell />
+      </Router>
+    </AppProvider>
   )
 }
 

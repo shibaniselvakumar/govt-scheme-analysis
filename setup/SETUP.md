@@ -17,6 +17,8 @@ Before running the automation script, manually install these:
    - Download: https://www.mongodb.com/try/download/community
    - Install as Service
    - ✓ Ensure service is running on port 27017
+   - If the service is stopped, `backend/run_backend.bat` tries to start it and
+     otherwise runs `mongod` against `.mongo\data-main` automatically.
 
 3. **Tesseract OCR**
    - Download: https://github.com/UB-Mannheim/tesseract/wiki

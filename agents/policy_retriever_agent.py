@@ -19,9 +19,10 @@ class PolicyRetrieverAgent(AIBaseAgent):
         ]
         
 
-        client = MongoClient("mongodb://localhost:27017/")
+        client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
         self.db = client["policy_db"]
         self.collection = self.db["schemes"]
+        self.has_benchmark_data = self.collection.count_documents({"is_benchmark": True}) > 0
 
         self.max_context_chars = max_context_chars
 
@@ -31,6 +32,14 @@ class PolicyRetrieverAgent(AIBaseAgent):
             "benefits_text": 0.15,
             "documents_required_text": 0.05,
         }
+
+    def _candidate_query(self, base_filter: dict | None = None):
+        # The runtime user flow uses the original scheme corpus. Keep benchmark
+        # records out even if they have been loaded into the same MongoDB collection.
+        original_records = {"is_benchmark": {"$ne": True}}
+        if base_filter:
+            return {"$and": [base_filter, original_records]}
+        return original_records
 
     def _normalize_text(self, value):
         if value is None:
@@ -270,12 +279,12 @@ class PolicyRetrieverAgent(AIBaseAgent):
                 ]
             }
 
-            cursor = self.collection.find(db_filter, {"_id": 1}).limit(300)
+            cursor = self.collection.find(self._candidate_query(db_filter), {"_id": 1}).limit(300)
             candidate_ids = [doc["_id"] for doc in cursor]
 
 
         if not candidate_ids:
-            fallback_cursor = self.collection.find({}, {"_id": 1}).limit(300)
+            fallback_cursor = self.collection.find(self._candidate_query({}), {"_id": 1}).limit(300)
             candidate_ids = [doc["_id"] for doc in fallback_cursor]
             fallback_used = True
         else:
@@ -296,7 +305,7 @@ class PolicyRetrieverAgent(AIBaseAgent):
                 ])
 
             if occ_or:
-                occ_cursor = self.collection.find({"$or": occ_or}, {"_id": 1}).limit(500)
+                occ_cursor = self.collection.find(self._candidate_query({"$or": occ_or}), {"_id": 1}).limit(500)
                 occupation_candidate_ids = [doc["_id"] for doc in occ_cursor]
 
 
@@ -381,7 +390,7 @@ class PolicyRetrieverAgent(AIBaseAgent):
                 )
             ]
             candidate_pool_ids = semantic_sorted_ids[: max(top_k * 15, 120)]
-            candidate_docs = list(self.collection.find({"_id": {"$in": candidate_pool_ids}}))
+            candidate_docs = list(self.collection.find(self._candidate_query({"_id": {"$in": candidate_pool_ids}})))
 
         state_set = set(candidate_ids) if candidate_ids else set()
         occupation_set = set(occupation_candidate_ids) if occupation_candidate_ids else set()
@@ -407,6 +416,7 @@ class PolicyRetrieverAgent(AIBaseAgent):
             occupation_candidate_boost = 0.22 if scheme_id in occupation_set else 0.0
             occupation_boost = 0.12 if self._occupation_match(scheme, user_profile.get("occupation", "")) else 0.0
             explicit_state_boost = 0.08 if self._state_match(scheme, user_profile.get("state", "")) else 0.0
+            benchmark_boost = 0.12 if scheme.get("is_benchmark") else 0.0
 
             lexical_boost = (0.20 * query_overlap) + (0.20 * occ_overlap)
             profile_signals = self._profile_signal_scores(scheme, user_profile, scheme_tokens, text_blob)
@@ -419,6 +429,7 @@ class PolicyRetrieverAgent(AIBaseAgent):
                 + occupation_candidate_boost
                 + occupation_boost
                 + explicit_state_boost
+                + benchmark_boost
             )
 
             reranked.append({
@@ -430,6 +441,7 @@ class PolicyRetrieverAgent(AIBaseAgent):
                 "profile_score": profile_signals["profile_score"],
                 "occupation_exact": profile_signals["occupation_exact"],
                 "state_exact": profile_signals["state_exact"],
+                "is_benchmark": bool(scheme.get("is_benchmark")),
             })
 
         reranked.sort(key=lambda x: x["score"], reverse=True)
@@ -462,7 +474,7 @@ class PolicyRetrieverAgent(AIBaseAgent):
 
             if or_clauses:
                 existing_ids = {str(r["scheme"]["_id"]) for r in reranked}
-                fallback_docs = list(self.collection.find({"$or": or_clauses}).limit(top_k * 3))
+                fallback_docs = list(self.collection.find(self._candidate_query({"$or": or_clauses})).limit(top_k * 3))
                 for doc in fallback_docs:
                     sid = str(doc.get("_id"))
                     if sid in existing_ids:
@@ -479,6 +491,7 @@ class PolicyRetrieverAgent(AIBaseAgent):
                         "profile_score": profile_signals["profile_score"],
                         "occupation_exact": profile_signals["occupation_exact"],
                         "state_exact": profile_signals["state_exact"],
+                        "is_benchmark": bool(doc.get("is_benchmark")),
                     })
                     existing_ids.add(sid)
                     if len(reranked) >= top_k:

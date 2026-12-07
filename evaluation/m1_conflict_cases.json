@@ -1,0 +1,6146 @@
+{
+  "seed": 606,
+  "count": 130,
+  "cases": [
+    {
+      "case_id": "M1-001",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-002",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-003",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-004",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-005",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-006",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-007",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-008",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-009",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-010",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-011",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-012",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-013",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "case_id": "M1-014",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-015",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-016",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-017",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-018",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-019",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-020",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-021",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-022",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-023",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-024",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-025",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-026",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "case_id": "M1-027",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-028",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-029",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-030",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-031",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-032",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-033",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-034",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-035",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-036",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-037",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-038",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-039",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "case_id": "M1-040",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-041",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-042",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-043",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-044",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-045",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-046",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-047",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-048",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-049",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-050",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-051",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-052",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "case_id": "M1-053",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-054",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-055",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-056",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-057",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-058",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-059",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-060",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-061",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-062",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-063",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-064",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-065",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "case_id": "M1-066",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-067",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-068",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-069",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-070",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-071",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-072",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-073",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-074",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-075",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-076",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-077",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-078",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "case_id": "M1-079",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-080",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-081",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-082",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-083",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-084",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-085",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-086",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-087",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-088",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-089",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-090",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-091",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "case_id": "M1-092",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-093",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-094",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-095",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-096",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-097",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-098",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-099",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-100",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-101",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-102",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-103",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-104",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "case_id": "M1-105",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-106",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-107",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-108",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-109",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-110",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-111",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-112",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-113",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-114",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-115",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-116",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-117",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "case_id": "M1-118",
+      "category": "matching",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-119",
+      "category": "age_threshold_conflict",
+      "ocr_text": "Age: 28",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 29,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-120",
+      "category": "benign_age_near_threshold",
+      "ocr_text": "Age: 30",
+      "profile": {
+        "age": 29,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-121",
+      "category": "dob_age_discrepancy",
+      "ocr_text": "DOB: 01/01/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 33,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-122",
+      "category": "state_alias",
+      "ocr_text": "State: Odisha",
+      "profile": {
+        "age": 30,
+        "state": "Orissa",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Odisha",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-123",
+      "category": "annual_monthly_equivalent",
+      "ocr_text": "Annual income: 120000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 120000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "consistent",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-124",
+      "category": "income_conflict",
+      "ocr_text": "Annual income: 300000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "annual_income",
+                "op": "lte",
+                "value": 150000,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "relevant",
+      "expected_workflow_action": "request_clarification",
+      "expected_affected_scheme_ids": [
+        "SYN-1"
+      ],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-125",
+      "category": "ambiguous",
+      "ocr_text": "Age: 30\nAge: 35",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-126",
+      "category": "invalid",
+      "ocr_text": "DOB: 31/02/1990",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000,
+        "dob": null
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "dob",
+                "op": "eq",
+                "value": "1990-01-01",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-127",
+      "category": "income_conflict_no_rule",
+      "ocr_text": "Income: 500000",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": []
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "conflicting",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "escalate",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": false,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-128",
+      "category": "missing",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": null,
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "state",
+                "op": "eq",
+                "value": "Tamil Nadu",
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-129",
+      "category": "benign_not_relevant",
+      "ocr_text": "Age: 31",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 0,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "benign",
+      "expected_decision_relevance": "not_relevant",
+      "expected_workflow_action": "continue",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": null
+    },
+    {
+      "case_id": "M1-130",
+      "category": "low_confidence",
+      "ocr_text": "",
+      "profile": {
+        "age": 30,
+        "state": "Tamil Nadu",
+        "monthly_income": 10000
+      },
+      "schemes": [
+        {
+          "scheme_id": "SYN-1",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "gte",
+                "value": 30,
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "scheme_id": "SYN-UNRELATED",
+          "canonical_rules": {
+            "logic": "AND",
+            "rules": [
+              {
+                "field": "age",
+                "op": "lte",
+                "value": 200,
+                "required": true
+              }
+            ]
+          }
+        }
+      ],
+      "expected_classification": "missing",
+      "expected_decision_relevance": "unknown",
+      "expected_workflow_action": "request_missing_information",
+      "expected_affected_scheme_ids": [],
+      "structured_rules_available": true,
+      "extracted_evidence_override": [
+        {
+          "attribute": "age",
+          "original_value": "45",
+          "normalized_value": 45,
+          "extraction_status": "low_confidence",
+          "confidence": 0.2,
+          "unit": null,
+          "source": {
+            "kind": "document_ocr",
+            "document_type": "identity"
+          },
+          "timestamp": "2025-01-01T00:00:00Z"
+        }
+      ]
+    }
+  ]
+}
