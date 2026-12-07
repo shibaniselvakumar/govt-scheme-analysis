@@ -47,6 +47,7 @@ schemes_data.csv
 #precomputed_documents.json
 #precomputed_rules.json
 IW606-related/
+UsersshibsAppDataRoamingnpm/
 
 # Logs
 .mongo/
