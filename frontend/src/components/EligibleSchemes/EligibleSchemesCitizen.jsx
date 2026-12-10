@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowRight,
@@ -21,10 +21,11 @@ import { EmptyState } from '../ui/EmptyState'
 import SchemeDetailSheet from '../ui/SchemeDetailSheet'
 import { cx } from '../../lib/cx'
 import { eligibilityReason, passedRules, schemeId, schemeName } from '../../lib/workflow'
-import { titleCase } from '../../lib/format'
 
 export default function EligibleSchemesCitizen() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const notice = location.state?.notice || ''
   const {
     userProfile,
     setSelectedSchemes,
@@ -175,6 +176,13 @@ export default function EligibleSchemesCitizen() {
             Personal completion readiness is unavailable until application steps can be linked to a verified citizen account. Eligibility and relevance remain separate assessments.
           </div>
         )}
+        {notice && (
+          <div role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <p className="text-[12.5px] leading-relaxed text-amber-900">{notice}</p>
+          </div>
+        )}
+
         {error && (
           <div role="alert" className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
             <p className="text-[12.5px] text-rose-700">{error}</p>

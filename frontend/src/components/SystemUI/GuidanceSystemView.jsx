@@ -51,7 +51,7 @@ const stepCount = (plan) =>
   SECTIONS.reduce((total, section) => total + (plan.guidance[section.key]?.length || 0), 0)
 
 export default function GuidanceSystemView() {
-  const { guidanceData, eligibleSchemes, workflow, workflowId, userProfile } = useApp()
+  const { guidanceData, eligibleSchemes, workflow, workflowId } = useApp()
   const plans = (guidanceData || []).map(normalizePlan)
   const usable = plans.filter((plan) => !plan.error && stepCount(plan) > 0)
   const failed = plans.filter((plan) => plan.error || stepCount(plan) === 0)

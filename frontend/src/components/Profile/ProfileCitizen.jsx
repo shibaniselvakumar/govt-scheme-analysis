@@ -18,7 +18,6 @@ import { useApp } from '../../context/AppContext'
 import Button from '../ui/Button'
 import { Panel } from '../ui/Panel'
 import { ProgressRing } from '../ui/Progress'
-import { Badge } from '../ui/Badge'
 import { cx } from '../../lib/cx'
 
 const INDIAN_STATES = [
@@ -37,15 +36,6 @@ const OCCUPATIONS = [
   'Teacher','Student','Housewife','Daily Wage Worker','Artisan',
   'Self Employed','Other',
 ]
-
-const EMPTY = {
-  name: '',
-  age: '',
-  gender: '',
-  state: '',
-  occupation: '',
-  monthly_income: '',
-}
 
 const fieldGroups = [
   {

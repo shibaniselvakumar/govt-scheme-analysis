@@ -15,7 +15,6 @@ import {
   RefreshCw,
   Scale,
   ShieldCheck,
-  Sparkles,
   Target,
   Upload,
   UserRound,
@@ -56,7 +55,8 @@ const ATTRIBUTE_LABELS = {
   income: 'Current personal monthly income (INR)',
   monthly_income: 'Current personal monthly income (INR)',
   age: 'Age',
-  date_of_birth: 'Date of birth',
+  dob: 'Date of birth (DD-MM-YYYY)',
+  date_of_birth: 'Date of birth (DD-MM-YYYY)',
   state: 'State',
 }
 
@@ -79,14 +79,13 @@ export default function DocumentUpload() {
   const navigate = useNavigate()
   const {
     userProfile,
+    setUserProfile,
     selectedSchemes: schemes,
     eligibilityOutputs,
-    setEligibilityOutputs,
     workflowId,
     setWorkflowId,
     workflow,
     setWorkflow,
-    setSelectedSchemes,
     setGuidanceData,
     setSystemSnapshot,
     applyEligibilityUpdate,
@@ -109,12 +108,9 @@ export default function DocumentUpload() {
   const [historyLoading, setHistoryLoading] = useState(false)
   const [selectedHistory, setSelectedHistory] = useState(null)
   const [workflowScreen, setWorkflowScreen] = useState('documents')
-  const [alternativeSchemes, setAlternativeSchemes] = useState([])
-  const [selectedAlternativeIds, setSelectedAlternativeIds] = useState([])
-  const [alternativesLoading, setAlternativesLoading] = useState(false)
-  const [selectingAlternatives, setSelectingAlternatives] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const bootstrapRef = useRef({ key: null, promise: null })
+  const guidanceCacheRef = useRef(new Map())
 
   const schemeIdsKey = useMemo(
     () => (schemes || []).map(schemeId).filter(Boolean).sort().join('|'),
@@ -269,43 +265,35 @@ export default function DocumentUpload() {
     addActivity(buildActivityFromWorkflow(updated))
   }
 
-  const findEligibleAlternatives = async (updatedWorkflow) => {
-    const rejected = updatedWorkflow?.reevaluation?.rejected_schemes || []
-    if (!rejected.length || !updatedWorkflow?.current_profile) return []
-    setWorkflowScreen('alternatives')
-    setAlternativesLoading(true)
-    try {
-      const response = await api.post('/api/search-schemes', {
-        query: 'all',
-        userProfile: updatedWorkflow.current_profile,
-      })
-      const rejectedIds = new Set(rejected.map((item) => String(item.scheme_id || item._id)))
-      const candidates = (response.data.eligible_schemes || []).filter(
-        (item) => !rejectedIds.has(String(item.scheme_id || item._id)),
+  const moveToEligibleSchemes = (message) => {
+    addActivity({
+      kind: 'eligibility',
+      title: 'Adaptive re-evaluation changed the eligible set',
+      detail: message,
+      timestamp: new Date().toISOString(),
+    })
+    navigate('/eligible-schemes', { state: { notice: message } })
+  }
+
+  const handleReevaluation = (updatedWorkflow) => {
+    const reevaluation = updatedWorkflow?.reevaluation
+    if (!reevaluation) return false
+    const rejected = reevaluation.rejected_schemes || []
+    if (!rejected.length) return false
+    const rejectedIds = new Set(
+      rejected.map((item) => String(item.scheme_id || item._id)),
+    )
+    // Re-evaluation may cover only the schemes touched by the confirmed value.
+    // Selected schemes that were not re-run keep their earlier eligibility, so
+    // they still count as remaining options.
+    const remaining = (schemes || []).filter((item) => !rejectedIds.has(schemeId(item)))
+    if (remaining.length === 0) {
+      moveToEligibleSchemes(
+        'The adaptive agent re-evaluated this workflow and none of the selected schemes remains eligible under the confirmed values. Choose another scheme from the updated eligibility list.',
       )
-      setAlternativeSchemes(candidates)
-      setSelectedAlternativeIds([])
-      if (!candidates.length) {
-        setWorkflowScreen('eligibility')
-        setWorkflowNotice({
-          type: 'warning',
-          message:
-            'No eligible alternative schemes were found for your updated profile. Guidance remains blocked.',
-        })
-      }
-      return candidates
-    } catch (error) {
-      setWorkflowScreen('eligibility')
-      setWorkflowNotice({
-        type: 'warning',
-        message:
-          error.response?.data?.error ||
-          'Eligible alternatives could not be checked. You can retry from the eligibility step.',
-      })
-      return []
-    } finally {
-      setAlternativesLoading(false)
+      return true
     }
+    return false
   }
 
   /* ------------------------------------------------------------------
@@ -366,12 +354,7 @@ export default function DocumentUpload() {
 
       if (payload.workflow) {
         syncWorkflow(payload.workflow)
-        if (
-          !(payload.workflow.reevaluation?.unresolved_schemes || []).length &&
-          payload.workflow.reevaluation?.rejected_schemes?.length
-        ) {
-          await findEligibleAlternatives(payload.workflow)
-        }
+        handleReevaluation(payload.workflow)
       }
     } catch (error) {
       setWorkflowError(
@@ -432,10 +415,15 @@ export default function DocumentUpload() {
       const updated = response.data.workflow
       setClarificationValues({})
       syncWorkflow(updated)
+      if (updated?.current_profile) {
+        setUserProfile((current) => ({ ...(current || {}), ...updated.current_profile }))
+      }
 
       const unresolved = updated?.reevaluation?.unresolved_schemes || []
       const reevaluated = updated?.reevaluated_scheme_ids || []
       if (updated?.reevaluation) {
+        const rejected = updated.reevaluation.rejected_schemes || []
+        const eligible = updated.reevaluation.eligible_schemes || []
         setWorkflowNotice({
           type: 'success',
           message: `Your confirmation was saved and ${
@@ -448,18 +436,24 @@ export default function DocumentUpload() {
                   unresolved.length === 1 ? '' : 's'
                 } could not be fully verified with the available rules and are marked unresolved.`
               : ''
+          }${
+            rejected.length && eligible.length
+              ? ` ${rejected.length} scheme${
+                  rejected.length === 1 ? '' : 's'
+                } no longer pass and ${
+                  eligible.length === 1 ? 'the remaining scheme is' : 'the remaining schemes are'
+                } still eligible.`
+              : ''
           }`,
         })
-        if (updated.reevaluation.rejected_schemes?.length) {
-          await findEligibleAlternatives(updated)
-        } else {
+        if (!handleReevaluation(updated)) {
           setWorkflowScreen('eligibility')
         }
       } else {
         setWorkflowNotice({
           type: 'warning',
           message:
-            'Your clarification was saved, but no re-evaluation result was returned. Guidance remains unavailable until the workflow is resolved.',
+            'Your clarification was saved, but no re-evaluation result was returned. You can still generate guidance from the current workflow state.',
         })
         setWorkflowScreen(screenForWorkflow(updated))
       }
@@ -469,52 +463,6 @@ export default function DocumentUpload() {
       )
     } finally {
       setSubmittingClarification(false)
-    }
-  }
-
-  const chooseAlternativeSchemes = async () => {
-    const selected = alternativeSchemes.filter((item) =>
-      selectedAlternativeIds.includes(String(item.scheme_id || item._id)),
-    )
-    if (!selected.length) {
-      setWorkflowError('Choose at least one eligible alternative scheme.')
-      return
-    }
-    setSelectingAlternatives(true)
-    setWorkflowError('')
-    try {
-      const response = await api.post('/api/evidence/workflows', {
-        user_id: userProfile.user_id,
-        scheme_ids: selected.map((item) => String(item.scheme_id || item._id)),
-        based_on_workflow_id: workflowId,
-      })
-      const nextWorkflow = response.data.workflow
-      setWorkflowId(response.data.workflow_id || nextWorkflow?.workflow_id)
-      setWorkflow(nextWorkflow || null)
-      setWorkflowScreen(screenForWorkflow(nextWorkflow))
-      setSelectedSchemes(selected)
-      setEligibilityOutputs((current) => ({
-        ...current,
-        ...Object.fromEntries(selected.map((item) => [schemeId(item), item])),
-      }))
-      setWorkflowNotice({
-        type: 'success',
-        message:
-          'A linked evidence workflow was started for your selected alternatives. The previous workflow and its evidence remain in history.',
-      })
-      addActivity({
-        kind: 'evidence',
-        title: 'Alternative schemes selected',
-        detail: selected.map(schemeName).join(' · '),
-        timestamp: new Date().toISOString(),
-      })
-    } catch (error) {
-      setWorkflowError(
-        error.response?.data?.error ||
-          'A workflow could not be started for the selected alternatives.',
-      )
-    } finally {
-      setSelectingAlternatives(false)
     }
   }
 
@@ -558,10 +506,32 @@ export default function DocumentUpload() {
     const matrix = {}
     Object.entries(requiredDocs[id] || {}).forEach(([docType, docInfo]) => {
       const validation = validationStatus[documentKey(id, docType)]
+      const evidence = (validation?.extracted_evidence || []).slice(0, 5).map((item) => ({
+        attribute: item.attribute,
+        original_value: item.original_value,
+        normalized_value: item.normalized_value,
+        confidence: item.confidence,
+      }))
+      const reconciliationAttributes = (validation?.reconciliation?.attributes || [])
+        .slice(0, 5)
+        .map((item) => ({
+          attribute: item.attribute,
+          status: item.status,
+          profile_value:
+            item.normalized_values?.profile ?? item.profile_evidence?.normalized_value ?? null,
+          document_value:
+            item.normalized_values?.document ?? item.document_evidence?.normalized_value ?? null,
+          reason: item.reason || '',
+        }))
       matrix[docType] = {
         status: validation?.status === 'valid' ? 'PASS' : 'FAIL',
         mandatory: docInfo?.mandatory !== false,
+        description: docInfo?.description || titleCase(docType),
         reason: validation?.reason || null,
+        // These come from the document validation agent's real response so the
+        // LLM plan can reference the extracted values and reconciliations.
+        extracted_evidence: evidence,
+        reconciliation: { attributes: reconciliationAttributes },
       }
     })
     const hasFailingMandatory = Object.values(matrix).some(
@@ -573,23 +543,14 @@ export default function DocumentUpload() {
     }
   }
 
-  const handleContinue = async () => {
+  const generateGuidance = async () => {
     if (!schemes?.length) return
-    if (CLARIFICATION_ACTIONS.includes(action)) {
-      setWorkflowScreen('clarification')
+    if (!workflow || workflowLoading) {
+      setWorkflowError('The evidence workflow is still being prepared. Try again in a moment.')
       return
     }
-    if (missingDocuments.length > 0) {
-      setWorkflowScreen('documents')
-      setWorkflowError(
-        `Upload the remaining required document(s) first: ${missingDocuments
-          .map((item) => titleCase(item.docType))
-          .join(', ')}.`,
-      )
-      return
-    }
-    if (!workflow || workflowLoading || action !== 'continue') {
-      setWorkflowError('Confirm the remaining evidence value before generating guidance.')
+    if (docsLoading) {
+      setWorkflowError('The scheme document checklist is still loading. Try again in a moment.')
       return
     }
 
@@ -602,69 +563,106 @@ export default function DocumentUpload() {
       (item) => !rejectedIds.has(schemeId(item)),
     )
     if (!guidanceSchemes.length) {
-      setWorkflowError('The updated eligibility results contain no schemes to guide you through.')
+      moveToEligibleSchemes(
+        'The backend re-evaluation reports no eligible schemes in this workflow. Choose another scheme from the updated eligibility list.',
+      )
       return
     }
 
     setGeneratingGuidance(true)
     setWorkflowError('')
     try {
-      const results = []
-      for (const scheme of guidanceSchemes) {
-        const id = schemeId(scheme)
-        const eligibilityOutput = eligibilityOutputs[id] || {}
-        const docStatus = buildDocumentStatusForScheme(id)
-        const enrichedEligibilityOutput = {
-          ...eligibilityOutput,
-          scheme_details: {
-            description: scheme.description || '',
-            benefits_text: scheme.benefits_text || '',
-            application_url: scheme.application_url || '',
-          },
-        }
-        try {
-          const response = await axios.post(
-            '/api/generate-guidance',
-            {
-              eligibility_output: enrichedEligibilityOutput,
-              document_status: docStatus,
+      // Each scheme plan is independent, so request them together instead of
+      // waiting for one slow CPU generation before starting the next. The
+      // backend queues model calls and caches identical inputs.
+      const results = await Promise.all(
+        guidanceSchemes.map(async (scheme) => {
+          const id = schemeId(scheme)
+          const eligibilityOutput = eligibilityOutputs[id] || {}
+          const docStatus = buildDocumentStatusForScheme(id)
+          const enrichedEligibilityOutput = {
+            ...eligibilityOutput,
+            scheme_id: eligibilityOutput.scheme_id || id,
+            scheme_name: eligibilityOutput.scheme_name || scheme.scheme_name,
+            final_decision: eligibilityOutput.final_decision || 'ELIGIBLE',
+            scheme_details: {
+              description:
+                eligibilityOutput.scheme_details?.description ||
+                scheme.description ||
+                '',
+              benefits_text:
+                eligibilityOutput.scheme_details?.benefits_text ||
+                scheme.benefits_text ||
+                '',
+              application_url:
+                eligibilityOutput.scheme_details?.application_url ||
+                scheme.application_url ||
+                '',
             },
-            { timeout: 600000 },
-          )
-          if (response.data.success && response.data.pathway) {
-            const pathway = response.data.pathway
-            const schemeInfo = response.data.scheme || {}
-            results.push({
-              scheme_id: id,
-              scheme_name: schemeInfo.scheme_name || scheme.scheme_name,
-              description: schemeInfo.description || scheme.description || '',
-              scheme_benefits: schemeInfo.benefits_text || scheme.benefits_text || '',
-              benefits_text: schemeInfo.benefits_text || scheme.benefits_text || '',
-              category: schemeInfo.category || scheme.category || '',
-              ministry: schemeInfo.ministry || scheme.ministry || '',
-              max_income: schemeInfo.max_income || scheme.max_income || '',
-              state: schemeInfo.state || scheme.state || '',
-              application_url: schemeInfo.application_url || scheme.application_url || '',
-              guidance: pathway,
-              _system: response.data._system || {},
-            })
-          } else {
-            results.push({
+          }
+
+          const cacheKey = JSON.stringify([
+            id,
+            {
+              decision: enrichedEligibilityOutput.final_decision,
+              rules:
+                enrichedEligibilityOutput.per_rule_results ||
+                enrichedEligibilityOutput.eligibility_matrix ||
+                null,
+              unknown: enrichedEligibilityOutput.unknown_fields || null,
+            },
+            docStatus,
+          ])
+          if (guidanceCacheRef.current.has(cacheKey)) {
+            return guidanceCacheRef.current.get(cacheKey)
+          }
+
+          try {
+            const response = await axios.post(
+              '/api/generate-guidance',
+              {
+                eligibility_output: enrichedEligibilityOutput,
+                document_status: docStatus,
+              },
+              { timeout: 180000 },
+            )
+            if (response.data.success && response.data.pathway) {
+              const pathway = response.data.pathway
+              const schemeInfo = response.data.scheme || {}
+              const result = {
+                scheme_id: id,
+                scheme_name: schemeInfo.scheme_name || scheme.scheme_name,
+                description: schemeInfo.description || scheme.description || '',
+                scheme_benefits: schemeInfo.benefits_text || scheme.benefits_text || '',
+                benefits_text: schemeInfo.benefits_text || scheme.benefits_text || '',
+                category: schemeInfo.category || scheme.category || '',
+                ministry: schemeInfo.ministry || scheme.ministry || '',
+                max_income: schemeInfo.max_income || scheme.max_income || '',
+                state: schemeInfo.state || scheme.state || '',
+                application_url: schemeInfo.application_url || scheme.application_url || '',
+                guidance: pathway,
+                missing_documents: pathway.missing_documents || [],
+                _system: response.data._system || {},
+              }
+              guidanceCacheRef.current.set(cacheKey, result)
+              return result
+            }
+            return {
               scheme_id: id,
               scheme_name: scheme.scheme_name,
               guidance: {},
               error: 'No pathway data returned',
-            })
+            }
+          } catch (error) {
+            return {
+              scheme_id: id,
+              scheme_name: scheme.scheme_name,
+              guidance: {},
+              error: error.response?.data?.error || error.message,
+            }
           }
-        } catch (error) {
-          results.push({
-            scheme_id: id,
-            scheme_name: scheme.scheme_name,
-            guidance: {},
-            error: error.response?.data?.error || error.message,
-          })
-        }
-      }
+        }),
+      )
 
       setGuidanceData(results)
       const guidanceSystem = results.find((item) => item._system)?._system
@@ -690,10 +688,25 @@ export default function DocumentUpload() {
   ------------------------------------------------------------------ */
   const reevaluation = workflow?.reevaluation
   const eligibleAfterReevaluation = reevaluation?.eligible_schemes || []
-  const eligibleIds = new Set(eligibleAfterReevaluation.map((item) => String(item.scheme_id || item._id)))
-  const documentSchemes = reevaluation
-    ? (schemes || []).filter((item) => eligibleIds.has(schemeId(item)))
-    : schemes || []
+  const rejectedAfterReevaluation = useMemo(
+    () =>
+      new Set(
+        (reevaluation?.rejected_schemes || []).map((item) =>
+          String(item.scheme_id || item._id),
+        ),
+      ),
+    [reevaluation],
+  )
+  // Schemes outside the re-evaluated subset were not touched by the confirmed
+  // value and keep their earlier eligibility, so they remain in the document
+  // and guidance flow.
+  const documentSchemes = useMemo(
+    () =>
+      reevaluation
+        ? (schemes || []).filter((item) => !rejectedAfterReevaluation.has(schemeId(item)))
+        : schemes || [],
+    [reevaluation, schemes, rejectedAfterReevaluation],
+  )
 
   const missingDocuments = useMemo(() => {
     const missing = []
@@ -709,11 +722,10 @@ export default function DocumentUpload() {
       }
     }
     return missing
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentSchemes, requiredDocs, validationStatus])
 
   const allCurrentSchemesRejected =
-    Boolean(reevaluation?.rejected_schemes?.length) && eligibleAfterReevaluation.length === 0
+    Boolean(reevaluation) && (schemes || []).length > 0 && documentSchemes.length === 0
   const hasUpload = (workflow?.evidence_history || []).some(
     (event) => event.kind === 'document_observation' || event.kind === 'document_upload',
   )
@@ -725,13 +737,10 @@ export default function DocumentUpload() {
   }
   const actionCopy = ACTION_COPY[action] || null
 
-  const canContinue =
-    Boolean(workflow) &&
-    !workflowLoading &&
-    !uploadingKey &&
-    !generatingGuidance &&
-    action === 'continue' &&
-    missingDocuments.length === 0
+  // Guidance is always available once the workflow has loaded. Missing
+  // documents and open clarifications become actions inside the plan rather
+  // than blockers here.
+  const guidanceAvailable = Boolean(workflow) && !workflowLoading && !docsLoading
 
   const gateChecks = [
     {
@@ -739,21 +748,24 @@ export default function DocumentUpload() {
       done: hasUpload,
       detail: hasUpload
         ? `${(workflow?.extracted_evidence || []).length} value(s) extracted`
-        : 'Upload at least one required document',
+        : 'Upload documents whenever you are ready',
     },
     {
-      label: 'Comparisons resolved',
-      done: hasUpload && !CLARIFICATION_ACTIONS.includes(action),
+      label: 'Comparisons recorded',
+      done: hasUpload,
       detail: hasUpload
-        ? `${summary.total || 0} attribute(s) compared`
+        ? `${summary.total || 0} attribute(s) compared${
+            CLARIFICATION_ACTIONS.includes(action) ? ' · confirmation open' : ''
+          }`
         : 'Waiting for document analysis',
     },
     {
-      label: 'Mandatory documents verified',
+      label: 'Mandatory documents',
       done: missingDocuments.length === 0 && Object.keys(requiredDocs).length > 0,
-      detail: missingDocuments.length
-        ? `${missingDocuments.length} still required`
-        : 'All mandatory documents verified',
+      detail:
+        missingDocuments.length > 0
+          ? `${missingDocuments.length} still missing — acquisition steps are added to guidance`
+          : 'All mandatory documents verified',
     },
     {
       label: 'Eligibility re-checked',
@@ -768,8 +780,10 @@ export default function DocumentUpload() {
     },
     {
       label: 'Ready for guidance',
-      done: canContinue,
-      detail: canContinue ? 'The application plan can be generated' : 'Blocked until the checks above pass',
+      done: guidanceAvailable,
+      detail: guidanceAvailable
+        ? 'Guidance is available now; unresolved values and missing documents are included as actions'
+        : 'Preparing the workflow',
     },
   ]
 
@@ -893,7 +907,9 @@ export default function DocumentUpload() {
                     setClarificationValues((current) => ({ ...current, [attribute]: value }))
                   }
                   onSubmit={submitWorkflowResponse}
+                  onSkip={generateGuidance}
                   submitting={submittingClarification}
+                  generating={generatingGuidance}
                 />
               )}
 
@@ -903,26 +919,18 @@ export default function DocumentUpload() {
                   eligible={eligibleAfterReevaluation}
                   missingDocuments={missingDocuments}
                   allRejected={allCurrentSchemesRejected}
+                  unchanged={(documentSchemes || []).filter(
+                    (item) =>
+                      !(workflow?.reevaluated_scheme_ids || []).includes(schemeId(item)),
+                  )}
                   onUpload={() => setWorkflowScreen('documents')}
-                  onContinue={handleContinue}
-                  generating={generatingGuidance}
-                />
-              )}
-
-              {workflowScreen === 'alternatives' && (
-                <AlternativesStep
-                  schemes={alternativeSchemes}
-                  loading={alternativesLoading}
-                  selectedIds={selectedAlternativeIds}
-                  onToggle={(id) =>
-                    setSelectedAlternativeIds((current) =>
-                      current.includes(id)
-                        ? current.filter((value) => value !== id)
-                        : [...current, id],
+                  onContinue={generateGuidance}
+                  onReviewEligibility={() =>
+                    moveToEligibleSchemes(
+                      'The adaptive agent re-evaluated this workflow and none of the selected schemes remains eligible. Choose another scheme from the updated eligibility list.',
                     )
                   }
-                  onContinue={chooseAlternativeSchemes}
-                  submitting={selectingAlternatives}
+                  generating={generatingGuidance}
                 />
               )}
 
@@ -946,39 +954,48 @@ export default function DocumentUpload() {
                         {missingDocuments.length > 0
                           ? `${missingDocuments.length} mandatory document${
                               missingDocuments.length === 1 ? '' : 's'
-                            } remaining`
+                            } still missing — guidance will explain how to obtain them`
                           : CLARIFICATION_ACTIONS.includes(action)
-                            ? 'A clarification is needed before guidance'
-                            : canContinue
-                              ? 'All checks passed — guidance is unlocked'
-                              : 'Waiting for the workflow to finish checking'}
+                            ? 'A document value still needs confirmation — you can answer it or generate guidance now'
+                            : guidanceAvailable
+                              ? 'Guidance is available from the current workflow state'
+                              : 'Preparing the workflow'}
                       </p>
                       <p className="mt-0.5 text-[11.5px] text-ink-500">
                         {missingDocuments.length > 0
                           ? missingDocuments.map((item) => titleCase(item.docType)).join(' · ')
-                          : 'Guidance is generated from the verified workflow state only.'}
+                          : 'Anything still unverified is shown as an action inside the plan.'}
                       </p>
                     </div>
-                    <Button
-                      onClick={handleContinue}
-                      disabled={
-                        uploadingKey ||
-                        generatingGuidance ||
-                        workflowLoading ||
-                        !workflow ||
-                        (!canContinue && !CLARIFICATION_ACTIONS.includes(action))
-                      }
-                    >
-                      {generatingGuidance ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" /> Preparing guidance…
-                        </>
-                      ) : CLARIFICATION_ACTIONS.includes(action) ? (
-                        <>Answer clarification <ArrowRight className="h-4 w-4" /></>
-                      ) : (
-                        <>Continue to guidance <ArrowRight className="h-4 w-4" /></>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {CLARIFICATION_ACTIONS.includes(action) && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => setWorkflowScreen('clarification')}
+                          disabled={uploadingKey || generatingGuidance || workflowLoading || !workflow}
+                        >
+                          Answer clarification
+                        </Button>
                       )}
-                    </Button>
+                      <Button
+                        onClick={generateGuidance}
+                        disabled={
+                          uploadingKey ||
+                          generatingGuidance ||
+                          workflowLoading ||
+                          docsLoading ||
+                          !workflow
+                        }
+                      >
+                        {generatingGuidance ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" /> Preparing guidance…
+                          </>
+                        ) : (
+                          <>Generate guidance <ArrowRight className="h-4 w-4" /></>
+                        )}
+                      </Button>
+                    </div>
                   </div>
                 </>
               )}
@@ -1502,7 +1519,17 @@ function StepShell({ tone = 'primary', icon: Icon, eyebrow, title, description, 
   )
 }
 
-function ClarificationStep({ action, workflow, attributes, values, onChange, onSubmit, submitting }) {
+function ClarificationStep({
+  action,
+  workflow,
+  attributes,
+  values,
+  onChange,
+  onSubmit,
+  onSkip,
+  submitting,
+  generating,
+}) {
   return (
     <StepShell
       tone="warning"
@@ -1543,17 +1570,32 @@ function ClarificationStep({ action, workflow, attributes, values, onChange, onS
           </label>
         ))}
       </div>
-      <Button className="mt-4" onClick={onSubmit} disabled={submitting}>
-        {submitting ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" /> Saving evidence…
-          </>
-        ) : (
-          <>
-            Submit clarification <ArrowRight className="h-4 w-4" />
-          </>
-        )}
-      </Button>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button onClick={onSubmit} disabled={submitting || generating}>
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" /> Saving evidence…
+            </>
+          ) : (
+            <>
+              Submit clarification <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </Button>
+        <Button variant="secondary" onClick={onSkip} disabled={submitting || generating}>
+          {generating ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" /> Preparing guidance…
+            </>
+          ) : (
+            <>Skip and continue to guidance</>
+          )}
+        </Button>
+      </div>
+      <p className="mt-2 text-[11.5px] leading-relaxed text-ink-500">
+        You can continue without confirming. Guidance will note the unconfirmed value and any
+        action to resolve it.
+      </p>
     </StepShell>
   )
 }
@@ -1563,8 +1605,10 @@ function EligibilityStep({
   eligible,
   missingDocuments,
   allRejected,
+  unchanged = [],
   onUpload,
   onContinue,
+  onReviewEligibility,
   generating,
 }) {
   const rejected = reevaluation.rejected_schemes || []
@@ -1608,107 +1652,52 @@ function EligibilityStep({
         </div>
       </div>
 
-      {allRejected ? (
-        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[12.5px] leading-relaxed text-amber-900">
-          None of the schemes in this workflow remains eligible. Guidance is blocked; choose an
-          eligible alternative if one was found.
+      {unchanged.length > 0 && (
+        <p className="mt-3 rounded-xl border border-ink-100 bg-surface-tint/60 px-3.5 py-3 text-[12px] leading-relaxed text-ink-600">
+          <span className="font-semibold">Unchanged · </span>
+          {unchanged.map((item) => item.scheme_name || item.scheme_id).join(', ')}{' '}
+          {unchanged.length === 1 ? 'was' : 'were'} outside this re-evaluated subset and keep
+          earlier eligibility.
         </p>
-      ) : missingDocuments.length > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
+      )}
+
+      {allRejected ? (
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
           <p className="text-[12.5px] leading-relaxed text-amber-900">
-            <span className="font-semibold">Next step · Document agent.</span>{' '}
-            {missingDocuments.length} required document
-            {missingDocuments.length === 1 ? '' : 's'} still need verification.
+            None of the schemes in this workflow remains eligible after re-evaluation. The adaptive
+            agent recommends reviewing the refreshed eligibility list.
           </p>
-          <Button size="sm" variant="warning-soft" onClick={onUpload}>
-            Continue to upload <ArrowRight className="h-3.5 w-3.5" />
+          <Button className="mt-3" size="sm" onClick={onReviewEligibility}>
+            Review eligible schemes <ArrowRight className="h-3.5 w-3.5" />
           </Button>
         </div>
       ) : (
-        <Button className="mt-4" onClick={onContinue} disabled={generating}>
-          {generating ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Preparing guidance…
-            </>
-          ) : (
-            <>
-              Continue to application guidance <ArrowRight className="h-4 w-4" />
-            </>
+        <>
+          {missingDocuments.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
+              <p className="text-[12.5px] leading-relaxed text-amber-900">
+                <span className="font-semibold">Document agent.</span>{' '}
+                {missingDocuments.length} required document
+                {missingDocuments.length === 1 ? '' : 's'} still need verification. You can upload
+                them, or continue now — guidance will explain how to obtain each one.
+              </p>
+              <Button size="sm" variant="warning-soft" onClick={onUpload}>
+                Continue to upload <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           )}
-        </Button>
-      )}
-    </StepShell>
-  )
-}
-
-function AlternativesStep({ schemes, loading, selectedIds, onToggle, onContinue, submitting }) {
-  return (
-    <StepShell
-      tone="success"
-      icon={Sparkles}
-      eyebrow="Adaptive step · Alternative discovery"
-      title="Choose from eligible alternatives"
-      description="The previous scheme was rejected after re-evaluation. These alternatives were checked against your clarified profile."
-    >
-      {loading ? (
-        <LoadingBlock label="Searching eligible alternatives" />
-      ) : schemes.length === 0 ? (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[12.5px] text-amber-900">
-          No eligible alternatives were found. Guidance remains blocked.
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {schemes.map((item) => {
-            const id = String(item.scheme_id || item._id)
-            const checked = selectedIds.includes(id)
-            return (
-              <li key={id}>
-                <label
-                  className={cx(
-                    'flex cursor-pointer items-start gap-3 rounded-xl border bg-white p-3.5 transition',
-                    checked
-                      ? 'border-emerald-300 ring-1 ring-emerald-100'
-                      : 'border-ink-100 hover:border-emerald-200',
-                  )}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => onToggle(id)}
-                    className="mt-0.5 h-4 w-4 rounded border-ink-300 text-emerald-600 focus:ring-emerald-500"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-semibold text-ink-900">
-                      {item.scheme_name || id}
-                    </span>
-                    <span className="mt-0.5 block text-[11.5px] leading-relaxed text-ink-500">
-                      {item.description || item.eligibility_text || 'Eligible under the current profile.'}
-                    </span>
-                  </span>
-                </label>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-
-      {schemes.length > 0 && (
-        <Button
-          className="mt-4"
-          variant="teal"
-          onClick={onContinue}
-          disabled={submitting || loading || !selectedIds.length}
-        >
-          {submitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Starting workflow…
-            </>
-          ) : (
-            <>
-              Continue with selected schemes <ArrowRight className="h-4 w-4" />
-            </>
-          )}
-        </Button>
+          <Button className="mt-4" onClick={onContinue} disabled={generating}>
+            {generating ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" /> Preparing guidance…
+              </>
+            ) : (
+              <>
+                Continue to application guidance <ArrowRight className="h-4 w-4" />
+              </>
+            )}
+          </Button>
+        </>
       )}
     </StepShell>
   )
@@ -1790,9 +1779,11 @@ function DecisionSummary({
             Eligibility impact
           </p>
           <p className="mt-0.5 text-[11.5px] text-ink-600">
-            {reviewRequired.length
-              ? `${reviewRequired.length} scheme(s) could not be fully assessed with the available rules`
-              : 'No decision-changing difference was found'}
+            {CLARIFICATION_ACTIONS.includes(workflow?.action?.action)
+              ? 'A document value differs on a field this scheme uses; confirmation is optional'
+              : reviewRequired.length
+                ? `${reviewRequired.length} scheme(s) could not be fully assessed with the available rules`
+                : 'No decision-changing difference was found'}
           </p>
         </div>
       )}
@@ -1811,7 +1802,7 @@ function DecisionSummary({
       )}
 
       <div className="mt-4 border-t border-ink-100 pt-3">
-        <p className="eyebrow">Guidance gate</p>
+        <p className="eyebrow">Readiness checklist</p>
         <ul className="mt-2 space-y-2">
           {gateChecks.map((check) => (
             <li key={check.label} className="flex items-start gap-2">

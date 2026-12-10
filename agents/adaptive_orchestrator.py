@@ -37,6 +37,23 @@ def _scheme_rules(scheme: dict[str, Any]) -> dict[str, Any] | None:
     return legacy_rules_to_canonical(scheme.get("eligibility_rules") or scheme.get("rules"))
 
 
+def _scheme_id(scheme: dict[str, Any]) -> str:
+    return str(scheme.get("scheme_id") or scheme.get("benchmark_id") or scheme.get("_id") or "")
+
+
+def _scheme_rule_attributes(scheme: dict[str, Any]) -> set[str]:
+    """Return the reconciliation attributes a scheme's rules consume."""
+    rules = _scheme_rules(scheme)
+    if not rules:
+        return set()
+    attributes = set()
+    for rule in rules.get("rules", []):
+        attribute = _RULE_FIELDS.get(str(rule.get("field", "")).lower())
+        if attribute:
+            attributes.add(attribute)
+    return attributes
+
+
 def _critical_missing_fields(reconciliation: dict[str, Any], schemes: list[dict[str, Any]]) -> dict[str, list[str]]:
     by_attribute = {item.get("attribute"): item for item in reconciliation.get("attributes", [])}
     missing_by_scheme: dict[str, list[str]] = {}
@@ -91,15 +108,24 @@ def choose_workflow_action(reconciliation: dict[str, Any], decision_relevance: d
         and item.get("document_evidence") is not None
         and any(term in str(item.get("reason", "")).lower() for term in ("parent", "family", "financial year", "ownership", "period"))
     }
+
+    # Any documented value that disagrees with the profile on a field used by a
+    # selected scheme is worth confirming. Previously a clarification was only
+    # raised when the difference changed the eligibility outcome, which meant a
+    # visibly different document could be silently accepted when both values
+    # happened to pass the same rule.
+    for scheme in schemes:
+        scheme_attributes = _scheme_rule_attributes(scheme)
+        attrs = sorted(scheme_attributes.intersection(discrepancy_by_attribute))
+        if attrs:
+            clarifications.extend(attrs)
+            clarification_scheme_ids.add(_scheme_id(scheme))
+
     for scheme_result in decision_relevance.get("schemes", []):
         scheme_id = str(scheme_result.get("scheme_id", ""))
         assessment = scheme_result.get("assessment")
         scheme_attributes = scheme_result.get("attributes", [])
-        attrs = [attr for attr in scheme_attributes if attr in discrepancy_by_attribute]
-        if assessment == "relevant" and attrs:
-            clarifications.extend(attrs)
-            clarification_scheme_ids.add(scheme_id)
-        elif assessment == "indeterminate":
+        if assessment == "indeterminate":
             # Ask the citizen only for values that a confirmation can actually
             # resolve (non-comparable income, ambiguous or low-confidence reads).
             confirmable = sorted(
@@ -122,7 +148,7 @@ def choose_workflow_action(reconciliation: dict[str, Any], decision_relevance: d
             "action": "request_clarification",
             "attributes": sorted(set(clarifications)),
             "scheme_ids": sorted(clarification_scheme_ids | set(decision_relevance.get("affected_scheme_ids", []))),
-            "reason": " ".join(dict.fromkeys(clarification_reasons)) or "Please clarify the evidence values before eligibility is recalculated.",
+            "reason": " ".join(dict.fromkeys(clarification_reasons)) or "A document value differs from your profile on a field this scheme uses. Please confirm the correct value.",
         }
 
     missing = _critical_missing_fields(reconciliation, schemes)

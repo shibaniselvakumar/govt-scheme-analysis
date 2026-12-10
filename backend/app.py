@@ -24,6 +24,8 @@ import csv
 import collections
 import statistics
 import copy
+import hashlib
+import threading
 
 #-------------------- MODELS --------------------
 from flask import Flask
@@ -146,6 +148,37 @@ workflow_controller = None
 M1_TABLES_READY = False
 # In-memory IndiaWelfare-606 records for EligibilityAgent
 india_welfare_records = []
+
+# Guidance is deterministic for a given eligibility matrix + document matrix.
+# Cache completed plans so revisiting the page does not spend another CPU pass.
+GUIDANCE_CACHE = collections.OrderedDict()
+GUIDANCE_CACHE_LIMIT = 128
+GUIDANCE_CACHE_LOCK = threading.Lock()
+
+
+def guidance_cache_key(eligibility_output, document_status):
+    seed = json.dumps(
+        {"eligibility": eligibility_output, "documents": document_status},
+        sort_keys=True,
+        default=str,
+    )
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()
+
+
+def read_guidance_cache(key):
+    with GUIDANCE_CACHE_LOCK:
+        payload = GUIDANCE_CACHE.get(key)
+        if payload is not None:
+            GUIDANCE_CACHE.move_to_end(key)
+        return copy.deepcopy(payload)
+
+
+def write_guidance_cache(key, payload):
+    with GUIDANCE_CACHE_LOCK:
+        GUIDANCE_CACHE[key] = copy.deepcopy(payload)
+        GUIDANCE_CACHE.move_to_end(key)
+        while len(GUIDANCE_CACHE) > GUIDANCE_CACHE_LIMIT:
+            GUIDANCE_CACHE.popitem(last=False)
 
 
 # -------------------- HELPERS --------------------
@@ -932,6 +965,9 @@ def search_schemes():
                 s["benefits_text"] = full.get("benefits_text", "")
                 s["eligibility_text"] = full.get("eligibility_text", "")
                 s["documents_required_text"] = full.get("documents_required_text", "")
+                # The guidance journey shows the scheme's own procedure alongside
+                # the generated plan. This is read-only context, not a new rule.
+                s["application_steps_text"] = full.get("application_steps_text", "")
                 s["scheme_name"] = full.get("scheme_name", s.get("scheme_name", ""))
                 # Add eligibility rules if present
                 if "eligibility_rules" not in s and "eligibility_rules" in full:
@@ -1254,6 +1290,16 @@ def generate_pathway():
     if not eligibility_output and not document_status:
         return jsonify({"error": "eligibility_output and document_status required"}), 400
 
+    cache_key = guidance_cache_key(eligibility_output, document_status)
+    cached = read_guidance_cache(cache_key)
+    if cached is not None:
+        print(
+            "[GUIDANCE] cache hit "
+            f"scheme={eligibility_output.get('scheme_id') or eligibility_output.get('scheme_name')}"
+        )
+        return jsonify({"success": True, **cached, "cached": True})
+
+    started = time.perf_counter()
     try:
         pathway = pathway_agent.generate_pathway(eligibility_output, document_status)
         scheme_details = eligibility_output.get("scheme_details", {}) if isinstance(eligibility_output, dict) else {}
@@ -1264,7 +1310,15 @@ def generate_pathway():
             "application_url": scheme_details.get("application_url", "") if isinstance(scheme_details, dict) else "",
         }
 
-        return jsonify({"success": True, "pathway": pathway, "scheme": scheme_payload})
+        payload = {"pathway": pathway, "scheme": scheme_payload}
+        write_guidance_cache(cache_key, payload)
+        elapsed = round(time.perf_counter() - started, 2)
+        print(
+            "[GUIDANCE] generated "
+            f"scheme={eligibility_output.get('scheme_id') or eligibility_output.get('scheme_name')} "
+            f"missing_documents={len(pathway.get('missing_documents', []))} elapsed={elapsed}s"
+        )
+        return jsonify({"success": True, **payload, "elapsed_seconds": elapsed})
     except Exception as e:
         print(f"[GENERATE_GUIDANCE_ERROR] {e}")
         return jsonify({"success": False, "error": str(e)}), 500
@@ -1279,4 +1333,4 @@ if __name__ == "__main__":
     except Exception as e:
         print("⚠️  initialize_agents failed — continuing without full agents:", e)
     # Run in production-like mode for stability (no auto-reloader or debugger thread)
-    app.run(host="127.0.0.1", port=5000, debug=False, use_reloader=False)
+    app.run(host="127.0.0.1", port=5000, debug=False, use_reloader=False, threaded=True)

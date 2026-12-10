@@ -238,7 +238,7 @@ function buildAvailablePeriods(categoryDatasets, activeCategory) {
   if (activeCategory === 'all') {
     const set = new Set()
     ;['female', 'student'].forEach((category) => {
-      ;(categoryDatasets[category] || []).forEach((entry) => {
+      (categoryDatasets[category] || []).forEach((entry) => {
         Object.keys(entry.trendByYear || {}).forEach((period) => set.add(period))
       })
     })

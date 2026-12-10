@@ -25,15 +25,37 @@ def test_relevant_conflict_requests_clarification_then_reruns_only_affected_sche
     eligibility = FakeEligibilityAgent()
     orchestrator = AdaptiveEvidenceOrchestrator(eligibility)
     evidence = extract_structured_evidence("Age: 29")
-    initial = orchestrator.start({"age": 30}, evidence, [age_scheme(), {"_id": "other", "canonical_rules": {"rules": [{"field": "age", "op": "lte", "value": 100}]}}])
+    initial = orchestrator.start({"age": 30}, evidence, [age_scheme(), {"_id": "other", "canonical_rules": {"rules": [{"field": "age", "op": "lte", "value": 100}]}}, {"_id": "income-scheme", "canonical_rules": {"rules": [{"field": "annual_income", "op": "lte", "value": 300000}]}}])
     assert initial["action"]["action"] == "request_clarification"
     assert initial["action"]["attributes"] == ["age"]
 
     finished = orchestrator.submit_clarification(initial["workflow_id"], {"age": 29})
     assert finished["action"]["action"] == "continue"
-    assert finished["reevaluated_scheme_ids"] == ["age-scheme"]
-    assert eligibility.calls[0][1] == ["age-scheme"]
+    assert finished["reevaluated_scheme_ids"] == ["age-scheme", "other"]
+    assert eligibility.calls[0][1] == ["age-scheme", "other"]
     assert eligibility.calls[0][0]["age"] == 29
+
+
+def test_non_decision_changing_mismatch_still_requests_clarification():
+    eligibility = FakeEligibilityAgent()
+    orchestrator = AdaptiveEvidenceOrchestrator(eligibility)
+    scheme = {
+        "_id": "age-scheme",
+        "canonical_rules": {"logic": "AND", "rules": [
+            {"field": "age", "op": "gte", "value": 18, "required": True}
+        ]},
+    }
+    initial = orchestrator.start({"age": 41}, extract_structured_evidence("Age: 30"), [scheme])
+    age = next(item for item in initial["reconciliation"]["attributes"] if item["attribute"] == "age")
+    assert age["status"] == "conflicting"
+    assert initial["decision_relevance"]["schemes"][0]["assessment"] == "not_relevant"
+    assert initial["action"]["action"] == "request_clarification"
+    assert initial["action"]["attributes"] == ["age"]
+
+    finished = orchestrator.submit_clarification(initial["workflow_id"], {"age": 30})
+    assert finished["action"]["action"] == "continue"
+    assert finished["status"] == "complete"
+    assert finished["reevaluation"]["unresolved_schemes"] == []
 
 
 def test_conflicting_confirmation_supersedes_document_and_continues():

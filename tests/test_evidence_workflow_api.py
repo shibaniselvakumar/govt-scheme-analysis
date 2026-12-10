@@ -411,6 +411,42 @@ def test_confirmation_after_conflicting_ocr_continues_to_reevaluation(client):
     assert workflow["current_profile"]["age"] == 30
 
 
+def test_uploaded_mismatch_requests_clarification_even_when_outcome_is_unchanged(client):
+    test_client, user_id = client
+    backend_app.schemes_collection = FakeCollection({"SCHEME-A": {
+        "_id": "SCHEME-A", "scheme_name": "Loose age rule",
+        "canonical_rules": {"logic": "AND", "rules": [
+            {"field": "age", "op": "gte", "value": 18, "required": True},
+        ]},
+    }})
+    workflow_id = create_workflow(test_client, user_id)
+    response = test_client.post(
+        "/api/validate-document",
+        data={"file": (io.BytesIO(b"fixture"), "proof.png"), "scheme_id": "SCHEME-A", "document_type": "income_certificate", "workflow_id": workflow_id, "user_id": str(user_id)},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 200, response.get_json()
+    body = response.get_json()
+    age = next(item for item in body["reconciliation"]["attributes"] if item["attribute"] == "age")
+    # A one-year difference is classified as benign, but it is still a mismatch
+    # on a field the scheme uses and therefore needs confirmation.
+    assert age["status"] == "benign"
+    assert body["decision_relevance"]["schemes"][0]["assessment"] == "not_relevant"
+    assert body["workflow"]["action"]["action"] == "request_clarification"
+    assert body["workflow"]["action"]["attributes"] == ["age"]
+    assert body["workflow"]["status"] == "awaiting_input"
+
+    clarified = test_client.post(
+        f"/api/evidence/workflows/{workflow_id}/clarifications",
+        json={"user_id": user_id, "responses": {"age": 29}},
+    )
+    assert clarified.status_code == 200, clarified.get_json()
+    workflow = clarified.get_json()["workflow"]
+    assert workflow["action"]["action"] == "continue"
+    assert workflow["status"] == "complete"
+    assert workflow["current_profile"]["age"] == 29
+
+
 def test_dob_only_document_matching_profile_continues_without_clarification(client):
     from datetime import date
 

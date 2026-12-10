@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Database, Scale, ShieldCheck, UserRound, X } from 'lucide-react'
+import { ArrowRight, Check, Scale, ShieldCheck, UserRound, X } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import Button from '../ui/Button'
 import { Badge } from '../ui/Badge'
