@@ -2,7 +2,6 @@
 
 # agents/ai_agents_base.py
 
-from turtle import distance
 from typing import List
 import numpy as np
 from llm.local_llm import LocalLLM

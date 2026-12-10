@@ -2,7 +2,6 @@ import io
 import os
 import sys
 import subprocess
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from types import ModuleType
@@ -11,8 +10,6 @@ import pytest
 from sqlalchemy import event as sqlalchemy_event
 
 
-_restart_db = Path(tempfile.gettempdir()) / f"cip_m1_api_restart_{os.getpid()}.sqlite"
-os.environ["CIP_DATABASE_URL"] = f"sqlite:///{_restart_db.as_posix()}"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 # The API tests replace agent initialization; avoid loading the optional local
 # model binary during collection (the endpoints under test do not use it).
@@ -50,7 +47,10 @@ class FakeDocumentAgent:
         self.ocr_text = ocr_text
         self.calls = 0
 
-    def validate_single_document(self, scheme_id, document_type, payload, profile=None):
+    def get_required_documents(self, scheme_id, raw_documents_text=""):
+        return self.doc_rules.get(scheme_id, {}).get("required_documents", {})
+
+    def validate_single_document(self, scheme_id, document_type, payload, profile=None, citizen_id=None):
         self.calls += 1
         return {
             "status": "PASS", "reason": "Document recognized", "ocr_text": self.ocr_text,
@@ -59,7 +59,7 @@ class FakeDocumentAgent:
             "reconciliation": {},
         }
 
-    def get_document_validation_status(self, scheme_id):
+    def get_document_validation_status(self, scheme_id, citizen_id=None):
         return {"document_validation_matrix": {}, "final_document_status": "COMPLETE"}
 
 

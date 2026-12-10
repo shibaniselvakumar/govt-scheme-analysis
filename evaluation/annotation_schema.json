@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Human scheme relevance annotation",
+  "type": "object",
+  "required": ["query_id", "query_text", "scheme_id", "relevance", "eligibility", "evidence_fields", "annotator_id", "annotation_date", "split", "annotation_status", "adjudication_status"],
+  "properties": {
+    "query_id": {"type": "string", "minLength": 1},
+    "query_text": {"type": "string", "minLength": 1},
+    "scheme_id": {"type": "string", "minLength": 1},
+    "relevance": {"type": ["integer", "null"], "enum": [0, 1, 2, null]},
+    "eligibility": {"enum": ["eligible", "ineligible", "unknown"]},
+    "evidence_fields": {"type": "array", "items": {"type": "string"}},
+    "annotator_id": {"type": ["string", "null"]},
+    "annotation_date": {"type": ["string", "null"]},
+    "split": {"enum": ["train", "dev", "test"]},
+    "annotation_status": {"enum": ["pending_human_review", "annotated", "adjudicated"]},
+    "adjudication_status": {"enum": ["pending", "resolved"]},
+    "adjudication": {"type": ["object", "null"]}
+  },
+  "additionalProperties": true
+}

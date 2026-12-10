@@ -7,6 +7,30 @@ import time
 from datetime import datetime
 from collections import defaultdict
 
+
+def decompose_hybrid_score(
+    query_semantic: float,
+    profile_semantic: float,
+    query_overlap: float,
+    occupation_overlap: float,
+    profile_score: float,
+    state_boost: float = 0.0,
+    occupation_candidate_boost: float = 0.0,
+    occupation_boost: float = 0.0,
+    explicit_state_boost: float = 0.0,
+) -> dict:
+    """Expose query/profile contributions without changing the rank score."""
+    relevance = 0.60 * query_semantic + 0.20 * query_overlap
+    profile = (
+        0.60 * profile_semantic + 0.20 * occupation_overlap + 0.55 * profile_score
+        + state_boost + occupation_candidate_boost + occupation_boost + explicit_state_boost
+    )
+    return {
+        "relevance": {"score": min(1.0, max(0.0, relevance / 0.80)), "raw_score": relevance, "status": "measured", "provenance": "query embedding + query lexical overlap"},
+        "profile_alignment": {"score": min(1.0, max(0.0, profile / 1.61)), "raw_score": profile, "status": "measured", "provenance": "profile embedding + occupation overlap + profile rules/boosts"},
+        "raw_score_reconstructed": relevance + profile,
+    }
+
 class PolicyRetrieverAgent(AIBaseAgent):
     def __init__(self, faiss_indexes, llm, max_context_chars: int = 500):
         super().__init__(faiss_indexes, llm)
@@ -328,6 +352,8 @@ class PolicyRetrieverAgent(AIBaseAgent):
         step_start = time.time()
 
         semantic_scores = defaultdict(float)
+        query_semantic_scores = defaultdict(float)
+        profile_semantic_scores = defaultdict(float)
         retrieval_debug = []
         expanded_k = max(top_k * 8, 40)
 
@@ -342,7 +368,9 @@ class PolicyRetrieverAgent(AIBaseAgent):
             )
 
             for doc_id, score in zip(field_doc_ids, field_scores):
-                semantic_scores[doc_id] += float(score) * weight
+                weighted_score = float(score) * weight
+                semantic_scores[doc_id] += weighted_score
+                query_semantic_scores[doc_id] += weighted_score
 
             retrieval_debug.append({
                 "field": field,
@@ -360,7 +388,9 @@ class PolicyRetrieverAgent(AIBaseAgent):
                 max(top_k * 4, 20)
             )
             for doc_id, score in zip(prof_doc_ids, prof_scores):
-                semantic_scores[doc_id] += float(score) * 0.10
+                weighted_score = float(score) * 0.10
+                semantic_scores[doc_id] += weighted_score
+                profile_semantic_scores[doc_id] += weighted_score
 
         self._trace(system_trace, 5,
             "FAISS_SIMILARITY_SEARCH",
@@ -432,6 +462,12 @@ class PolicyRetrieverAgent(AIBaseAgent):
                 + benchmark_boost
             )
 
+            component_scores = decompose_hybrid_score(
+                query_semantic_scores[scheme_id], profile_semantic_scores[scheme_id],
+                query_overlap, occ_overlap, profile_signals["profile_score"],
+                state_boost, occupation_candidate_boost, occupation_boost, explicit_state_boost,
+            )
+
             reranked.append({
                 "scheme": scheme,
                 "score": final_score,
@@ -442,6 +478,8 @@ class PolicyRetrieverAgent(AIBaseAgent):
                 "occupation_exact": profile_signals["occupation_exact"],
                 "state_exact": profile_signals["state_exact"],
                 "is_benchmark": bool(scheme.get("is_benchmark")),
+                "component_scores": component_scores,
+                "unattributed_ranking_adjustments": {"benchmark_boost": benchmark_boost},
             })
 
         reranked.sort(key=lambda x: x["score"], reverse=True)
@@ -482,6 +520,14 @@ class PolicyRetrieverAgent(AIBaseAgent):
                     text_blob = self._build_text_blob(doc)
                     scheme_tokens = self._tokenize(text_blob)
                     profile_signals = self._profile_signal_scores(doc, user_profile, scheme_tokens, text_blob)
+                    fallback_components = decompose_hybrid_score(
+                        0.0, 0.0,
+                        (len(query_tokens & scheme_tokens) / max(len(query_tokens), 1)) if query_tokens else 0.0,
+                        (len(occ_tokens & scheme_tokens) / max(len(occ_tokens), 1)) if occ_tokens else 0.0,
+                        profile_signals["profile_score"],
+                    )
+                    fallback_components["relevance"].update({"score": 0.4375, "raw_score": 0.35, "provenance": "lexical fallback base"})
+                    fallback_components["profile_alignment"].update({"score": min(1.0, (0.45 * profile_signals["profile_score"]) / 1.61), "raw_score": 0.45 * profile_signals["profile_score"], "provenance": "lexical fallback profile rules"})
                     reranked.append({
                         "scheme": doc,
                         "score": 0.35 + (0.45 * profile_signals["profile_score"]),
@@ -492,6 +538,8 @@ class PolicyRetrieverAgent(AIBaseAgent):
                         "occupation_exact": profile_signals["occupation_exact"],
                         "state_exact": profile_signals["state_exact"],
                         "is_benchmark": bool(doc.get("is_benchmark")),
+                        "component_scores": fallback_components,
+                        "unattributed_ranking_adjustments": {"benchmark_boost": 0.0},
                     })
                     existing_ids.add(sid)
                     if len(reranked) >= top_k:
@@ -534,6 +582,8 @@ class PolicyRetrieverAgent(AIBaseAgent):
                 "query_overlap": float(item["query_overlap"]),
                 "occupation_overlap": float(item["occupation_overlap"]),
                 "profile_score": float(item.get("profile_score", 0.0)),
+                "component_scores": item.get("component_scores", {}),
+                "unattributed_ranking_adjustments": item.get("unattributed_ranking_adjustments", {}),
                 "rank": i + 1
             })
 

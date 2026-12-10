@@ -1,0 +1,22 @@
+[
+  {"query_id":"Q001","query_text":"I am a small farmer looking for support for seeds, irrigation, or farm equipment.","profile":{"age":42,"gender":"male","state":"Maharashtra","occupation":"farmer","monthly_income":18000}},
+  {"query_id":"Q002","query_text":"What scholarships or fee assistance can help me continue college?","profile":{"age":19,"gender":"female","state":"Tamil Nadu","occupation":"student","monthly_income":0}},
+  {"query_id":"Q003","query_text":"I work as a fisher and need help buying nets, a boat, or cold storage.","profile":{"age":36,"gender":"male","state":"Kerala","occupation":"fisherman","monthly_income":16000}},
+  {"query_id":"Q004","query_text":"I am looking for maternity and nutrition support for a pregnant woman.","profile":{"age":27,"gender":"female","state":"Uttar Pradesh","occupation":"worker","monthly_income":12000}},
+  {"query_id":"Q005","query_text":"Is there pension or financial assistance for a senior citizen with a low income?","profile":{"age":68,"gender":"female","state":"Rajasthan","occupation":"worker","monthly_income":7000}},
+  {"query_id":"Q006","query_text":"I have a disability and need support for assistive devices or livelihood.","profile":{"age":31,"gender":"male","state":"Karnataka","occupation":"worker","monthly_income":10000}},
+  {"query_id":"Q007","query_text":"I want to start a small business and need a loan or entrepreneurship support.","profile":{"age":29,"gender":"female","state":"Delhi","occupation":"artisan","monthly_income":22000}},
+  {"query_id":"Q008","query_text":"What housing assistance is available for a low income family in a rural area?","profile":{"age":39,"gender":"male","state":"Bihar","occupation":"worker","monthly_income":14000}},
+  {"query_id":"Q009","query_text":"I am an unorganised construction worker looking for insurance or welfare benefits.","profile":{"age":33,"gender":"male","state":"Telangana","occupation":"worker","monthly_income":15000}},
+  {"query_id":"Q010","query_text":"I need health insurance or medical treatment support for my family.","profile":{"age":45,"gender":"female","state":"Madhya Pradesh","occupation":"farmer","monthly_income":17000}},
+  {"query_id":"Q011","query_text":"I am a weaver seeking help with tools, training, and marketing my products.","profile":{"age":51,"gender":"male","state":"West Bengal","occupation":"artisan","monthly_income":13000}},
+  {"query_id":"Q012","query_text":"I am a woman from a rural household looking for self help group or livelihood funding.","profile":{"age":34,"gender":"female","state":"Odisha","occupation":"worker","monthly_income":9000}},
+  {"query_id":"Q013","query_text":"I need support for coaching or skill training to find a job.","profile":{"age":22,"gender":"male","state":"Gujarat","occupation":"student","monthly_income":0}},
+  {"query_id":"Q014","query_text":"What benefits can a scheduled caste family apply for, especially education or housing?","profile":{"age":40,"gender":"female","state":"Andhra Pradesh","occupation":"worker","monthly_income":11000}},
+  {"query_id":"Q015","query_text":"I am a dairy farmer looking for animal health, cattle, or milk production assistance.","profile":{"age":47,"gender":"male","state":"Punjab","occupation":"farmer","monthly_income":20000}},
+  {"query_id":"Q016","query_text":"I am a street vendor looking for working capital and protection for my livelihood.","profile":{"age":38,"gender":"female","state":"Maharashtra","occupation":"worker","monthly_income":14000}},
+  {"query_id":"Q017","query_text":"I recently lost a family member and need social security or dependent assistance.","profile":{"age":29,"gender":"female","state":"Assam","occupation":"worker","monthly_income":8000}},
+  {"query_id":"Q018","query_text":"I want financial help for solar pumps or renewable energy on my farm.","profile":{"age":44,"gender":"male","state":"Haryana","occupation":"farmer","monthly_income":21000}},
+  {"query_id":"Q019","query_text":"What support is available for a minority student pursuing higher education?","profile":{"age":20,"gender":"male","state":"Karnataka","occupation":"student","monthly_income":0}},
+  {"query_id":"Q020","query_text":"I am a self employed craft worker looking for a pension and social security coverage.","profile":{"age":58,"gender":"female","state":"Uttar Pradesh","occupation":"artisan","monthly_income":12000}}
+]
