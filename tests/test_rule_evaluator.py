@@ -16,13 +16,13 @@ from rule_evaluator import RuleEvaluator, evaluate_canonical_rules
 
 class TestRuleEvaluator:
     """Test suite for rule evaluator."""
-    
+
     def __init__(self):
         self.evaluator = RuleEvaluator()
         self.passed = 0
         self.failed = 0
         self.test_results = []
-    
+
     def assert_equal(self, actual, expected, test_name):
         """Assert equality with detailed output."""
         if actual == expected:
@@ -33,7 +33,7 @@ class TestRuleEvaluator:
             self.test_results.append(
                 f"FAIL: {test_name}\n  Expected: {expected}\n  Got: {actual}"
             )
-    
+
     def assert_true(self, condition, test_name):
         """Assert condition is true."""
         if condition:
@@ -42,11 +42,11 @@ class TestRuleEvaluator:
         else:
             self.failed += 1
             self.test_results.append(f"FAIL: {test_name}")
-    
+
     # ============================================================================
     # Age evaluation tests
     # ============================================================================
-    
+
     def test_age_gte_pass(self):
         """Test age >= evaluation (pass)."""
         citizen = {"age": 25}
@@ -57,7 +57,7 @@ class TestRuleEvaluator:
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "age_gte_pass: eligible")
         self.assert_equal(details["passed_rules"], 1, "age_gte_pass: passed count")
-    
+
     def test_age_gte_fail(self):
         """Test age >= evaluation (fail)."""
         citizen = {"age": 15}
@@ -68,7 +68,7 @@ class TestRuleEvaluator:
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "age_gte_fail: not eligible")
         self.assert_equal(details["failed_rules"], 1, "age_gte_fail: failed count")
-    
+
     def test_age_range_pass(self):
         """Test age range evaluation (both gte and lte pass)."""
         citizen = {"age": 35}
@@ -82,7 +82,7 @@ class TestRuleEvaluator:
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "age_range_pass: eligible")
         self.assert_equal(details["passed_rules"], 2, "age_range_pass: both passed")
-    
+
     def test_age_range_fail_upper(self):
         """Test age range evaluation (exceeds upper limit)."""
         citizen = {"age": 65}
@@ -96,11 +96,11 @@ class TestRuleEvaluator:
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "age_range_fail_upper: not eligible")
         self.assert_equal(details["failed_rules"], 1, "age_range_fail_upper: lte failed")
-    
+
     # ============================================================================
     # Income evaluation tests
     # ============================================================================
-    
+
     def test_income_lte_pass(self):
         """Test annual_income <= evaluation (pass)."""
         citizen = {"annual_income_inr": 800000}  # Note: benchmark uses annual_income_inr
@@ -111,7 +111,7 @@ class TestRuleEvaluator:
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "income_lte_pass: eligible")
         self.assert_equal(details["passed_rules"], 1, "income_lte_pass: passed")
-    
+
     def test_income_lte_fail(self):
         """Test annual_income <= evaluation (fail)."""
         citizen = {"annual_income_inr": 950000}
@@ -122,7 +122,7 @@ class TestRuleEvaluator:
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "income_lte_fail: not eligible")
         self.assert_equal(details["failed_rules"], 1, "income_lte_fail: failed")
-    
+
     def test_income_gte_pass(self):
         """Test annual_income >= evaluation (pass)."""
         citizen = {"annual_income_inr": 500000}
@@ -132,11 +132,11 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "income_gte_pass: eligible")
-    
+
     # ============================================================================
     # Gender evaluation tests
     # ============================================================================
-    
+
     def test_gender_eq_pass(self):
         """Test gender equality evaluation (pass)."""
         citizen = {"gender": "female"}
@@ -146,7 +146,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "gender_eq_pass: eligible")
-    
+
     def test_gender_eq_fail(self):
         """Test gender equality evaluation (fail)."""
         citizen = {"gender": "male"}
@@ -156,7 +156,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "gender_eq_fail: not eligible")
-    
+
     def test_gender_eq_case_insensitive(self):
         """Test gender equality with case-insensitive comparison."""
         citizen = {"gender": "Female"}  # Mixed case
@@ -166,7 +166,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "gender_case_insensitive: case ignored")
-    
+
     def test_gender_in_pass(self):
         """Test gender membership evaluation (pass)."""
         citizen = {"gender": "female"}
@@ -178,7 +178,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "gender_in_pass: eligible")
-    
+
     def test_gender_in_fail(self):
         """Test gender membership evaluation (fail)."""
         citizen = {"gender": "other"}
@@ -190,11 +190,11 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "gender_in_fail: not eligible")
-    
+
     # ============================================================================
     # State evaluation tests
     # ============================================================================
-    
+
     def test_state_in_pass(self):
         """Test state membership evaluation (pass)."""
         citizen = {"state": "Tamil Nadu"}
@@ -206,7 +206,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "state_in_pass: eligible")
-    
+
     def test_state_in_fail(self):
         """Test state membership evaluation (fail)."""
         citizen = {"state": "Delhi"}
@@ -218,7 +218,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "state_in_fail: not eligible")
-    
+
     def test_state_case_insensitive(self):
         """Test state comparison is case-insensitive."""
         citizen = {"state": "KARNATAKA"}  # Uppercase
@@ -230,11 +230,11 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "state_case_insensitive: case ignored")
-    
+
     # ============================================================================
     # Occupation evaluation tests
     # ============================================================================
-    
+
     def test_occupation_in_pass(self):
         """Test occupation membership evaluation (pass)."""
         citizen = {"occupation": "farmer"}
@@ -246,7 +246,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "occupation_in_pass: eligible")
-    
+
     def test_occupation_in_fail(self):
         """Test occupation membership evaluation (fail)."""
         citizen = {"occupation": "student"}
@@ -258,11 +258,11 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "occupation_in_fail: not eligible")
-    
+
     # ============================================================================
     # Boolean field evaluation tests
     # ============================================================================
-    
+
     def test_boolean_field_true_pass(self):
         """Test boolean field (true value) evaluation (pass)."""
         citizen = {"disability": True}
@@ -272,7 +272,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "bool_true_pass: eligible")
-    
+
     def test_boolean_field_false_pass(self):
         """Test boolean field (false value) evaluation (pass)."""
         citizen = {"is_bank_defaulter": False}
@@ -282,7 +282,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "bool_false_pass: eligible")
-    
+
     def test_boolean_field_fail(self):
         """Test boolean field evaluation (fail)."""
         citizen = {"is_bank_defaulter": True}
@@ -292,11 +292,11 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "bool_fail: not eligible")
-    
+
     # ============================================================================
     # Generic numeric field evaluation tests
     # ============================================================================
-    
+
     def test_numeric_field_gte_pass(self):
         """Test generic numeric field >= evaluation (pass)."""
         citizen = {"disability_percentage": 45}
@@ -306,7 +306,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "numeric_gte_pass: eligible")
-    
+
     def test_numeric_field_gte_fail(self):
         """Test generic numeric field >= evaluation (fail)."""
         citizen = {"disability_percentage": 35}
@@ -316,11 +316,11 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "numeric_gte_fail: not eligible")
-    
+
     # ============================================================================
     # Missing field handling tests
     # ============================================================================
-    
+
     def test_missing_field_returns_unknown(self):
         """Test missing field returns UNKNOWN status, not auto-pass."""
         citizen = {"age": 25}  # Missing gender field
@@ -332,7 +332,7 @@ class TestRuleEvaluator:
         self.assert_equal(details["per_rule_results"][0]["status"], "UNKNOWN", "missing_field: status")
         self.assert_equal(eligible, False, "missing_field: not eligible when unknown required")
         self.assert_true("gender" in details["unknown_fields"], "missing_field: tracked")
-    
+
     def test_missing_field_with_optional_rule(self):
         """Test missing field with optional (required=false) rule."""
         citizen = {"age": 25}
@@ -343,11 +343,11 @@ class TestRuleEvaluator:
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         # Even with optional rule, UNKNOWN should be reported
         self.assert_equal(details["per_rule_results"][0]["status"], "UNKNOWN", "optional_missing: status")
-    
+
     # ============================================================================
     # AND logic tests
     # ============================================================================
-    
+
     def test_and_logic_all_pass(self):
         """Test AND logic with all rules passing."""
         citizen = {"age": 30, "gender": "female", "annual_income_inr": 500000}
@@ -362,7 +362,7 @@ class TestRuleEvaluator:
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "and_all_pass: eligible")
         self.assert_equal(details["passed_rules"], 3, "and_all_pass: all passed")
-    
+
     def test_and_logic_one_fails(self):
         """Test AND logic with one rule failing."""
         citizen = {"age": 30, "gender": "male", "annual_income_inr": 500000}
@@ -377,11 +377,11 @@ class TestRuleEvaluator:
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "and_one_fails: not eligible")
         self.assert_equal(details["failed_rules"], 1, "and_one_fails: one failed")
-    
+
     # ============================================================================
     # OR logic tests
     # ============================================================================
-    
+
     def test_or_logic_one_passes(self):
         """Test OR logic with one rule passing."""
         citizen = {"age": 30, "gender": "male"}  # Male, not female
@@ -394,7 +394,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "or_one_passes: eligible")
-    
+
     def test_or_logic_all_fail(self):
         """Test OR logic with all rules failing."""
         citizen = {"age": 15, "gender": "male"}  # Too young and male
@@ -407,11 +407,11 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "or_all_fail: not eligible")
-    
+
     # ============================================================================
     # Operator tests
     # ============================================================================
-    
+
     def test_neq_operator_pass(self):
         """Test inequality (neq) operator (pass)."""
         citizen = {"gender": "male"}
@@ -421,7 +421,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "neq_pass: eligible")
-    
+
     def test_neq_operator_fail(self):
         """Test inequality (neq) operator (fail)."""
         citizen = {"gender": "female"}
@@ -431,7 +431,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, False, "neq_fail: not eligible")
-    
+
     def test_gt_operator(self):
         """Test greater than (gt) operator."""
         citizen = {"age": 25}
@@ -441,7 +441,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "gt_pass: eligible")
-    
+
     def test_lt_operator(self):
         """Test less than (lt) operator."""
         citizen = {"age": 65}
@@ -451,11 +451,11 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "lt_pass: eligible")
-    
+
     # ============================================================================
     # Detailed results test
     # ============================================================================
-    
+
     def test_detailed_results_structure(self):
         """Test detailed results include all required fields."""
         citizen = {"age": 25, "gender": "female"}
@@ -467,7 +467,7 @@ class TestRuleEvaluator:
             "logic": "AND"
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules, show_details=True)
-        
+
         # Check main structure
         self.assert_true("eligible" in details, "detailed: has eligible")
         self.assert_true("logic" in details, "detailed: has logic")
@@ -475,7 +475,7 @@ class TestRuleEvaluator:
         self.assert_true("passed_rules" in details, "detailed: has passed_rules")
         self.assert_true("failed_rules" in details, "detailed: has failed_rules")
         self.assert_true("per_rule_results" in details, "detailed: has per_rule_results")
-        
+
         # Check per-rule result structure
         if details["per_rule_results"]:
             rule_result = details["per_rule_results"][0]
@@ -485,11 +485,11 @@ class TestRuleEvaluator:
             self.assert_true("citizen_value" in rule_result, "detailed: rule has citizen_value")
             self.assert_true("status" in rule_result, "detailed: rule has status")
             self.assert_true("reason" in rule_result, "detailed: rule has reason")
-    
+
     # ============================================================================
     # Field alias tests
     # ============================================================================
-    
+
     def test_annual_income_irn_alias(self):
         """Test annual_income_irn field aliasing."""
         citizen = {"annual_income_inr": 800000}
@@ -499,7 +499,7 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "alias_income_irn: alias works")
-    
+
     def test_bank_defaulter_alias(self):
         """Test bank_defaulter field aliasing."""
         citizen = {"is_bank_defaulter": False}
@@ -509,36 +509,36 @@ class TestRuleEvaluator:
         }
         eligible, details = self.evaluator.evaluate_canonical_rules(citizen, rules)
         self.assert_equal(eligible, True, "alias_bank_defaulter: alias works")
-    
+
     # ============================================================================
     # Run all tests
     # ============================================================================
-    
+
     def run_all_tests(self):
         """Run all test methods."""
         test_methods = [
             m for m in dir(self)
             if m.startswith("test_") and callable(getattr(self, m))
         ]
-        
+
         for method_name in test_methods:
             method = getattr(self, method_name)
             method()
-        
+
         # Print summary
         print("\n" + "="*80)
         print("TEST RESULTS: rule_evaluator.py")
         print("="*80)
-        
+
         for result in self.test_results:
             print(result)
-        
+
         print("\n" + "-"*80)
         print(f"PASSED: {self.passed}")
         print(f"FAILED: {self.failed}")
         print(f"TOTAL:  {self.passed + self.failed}")
         print("-"*80 + "\n")
-        
+
         return self.failed == 0
 
 

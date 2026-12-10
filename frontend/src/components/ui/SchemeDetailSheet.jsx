@@ -54,10 +54,10 @@ export default function SchemeDetailSheet({
   const eligibilityBadge =
     eligibility === 'eligible' ? (
       <Badge tone="success" dot>Matches your profile</Badge>
-    ) : eligibility === 'rejected' ? (
+    ) : ['rejected', 'ineligible'].includes(eligibility) ? (
       <Badge tone="danger" dot>Not eligible on current profile</Badge>
     ) : (
-      <Badge tone="warning" dot>Eligibility not yet confirmed</Badge>
+      <Badge tone="warning" dot>Eligibility unknown</Badge>
     )
 
   return (
@@ -105,12 +105,23 @@ export default function SchemeDetailSheet({
             </div>
           </div>
 
-          {eligibility === 'rejected' && reason && (
+          {['rejected', 'ineligible'].includes(eligibility) && reason && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
               <p className="flex items-center gap-2 text-[12px] font-semibold text-rose-800">
                 <ShieldQuestion className="h-4 w-4" /> Why this did not match
               </p>
               <p className="mt-1.5 text-[12.5px] leading-relaxed text-rose-700">{reason}</p>
+            </div>
+          )}
+
+          {eligibility === 'unknown' && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="flex items-center gap-2 text-[12px] font-semibold text-amber-800">
+                <ShieldQuestion className="h-4 w-4" /> Eligibility is unknown
+              </p>
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-amber-700">
+                One or more required profile fields or rules could not be evaluated. Review the rule details before treating this scheme as eligible.
+              </p>
             </div>
           )}
 

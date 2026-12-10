@@ -1,0 +1,152 @@
+{
+  "query_count": 20,
+  "profile_variant_count": 40,
+  "mean_top10_overlap": {
+    "age_plus_one": 1.0,
+    "income_plus_five_percent": 0.96
+  },
+  "cases": [
+    {
+      "query_id": "Q001",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q002",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 0.9
+      }
+    },
+    {
+      "query_id": "Q003",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q004",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 0.9
+      }
+    },
+    {
+      "query_id": "Q005",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 0.9
+      }
+    },
+    {
+      "query_id": "Q006",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q007",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q008",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q009",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q010",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q011",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q012",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q013",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q014",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q015",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 0.8
+      }
+    },
+    {
+      "query_id": "Q016",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 0.9
+      }
+    },
+    {
+      "query_id": "Q017",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q018",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 1.0
+      }
+    },
+    {
+      "query_id": "Q019",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 0.9
+      }
+    },
+    {
+      "query_id": "Q020",
+      "top10_overlap": {
+        "age_plus_one": 1.0,
+        "income_plus_five_percent": 0.9
+      }
+    }
+  ],
+  "provenance": "actual PolicyRetrieverAgent with MongoDB and local FAISS/embedding model; synthetic scenarios only",
+  "limitation": "No human relevance labels; overlap measures stability, not ranking quality or correctness."
+}

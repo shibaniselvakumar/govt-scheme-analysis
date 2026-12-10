@@ -163,11 +163,11 @@ class EligibilityAgent(AIBaseAgent):
     def validate_with_canonical_rules(self, scheme: dict, citizen_profile: dict):
         """
         Evaluate a scheme against a citizen profile using canonical rules.
-        
+
         Args:
             scheme: Scheme dict (should have canonical_rules if normalized)
             citizen_profile: Citizen profile dict (age, gender, state, annual_income_inr, etc.)
-        
+
         Returns:
             {
                 "eligible": bool,
@@ -182,14 +182,14 @@ class EligibilityAgent(AIBaseAgent):
             }
         """
         scheme_id = scheme.get("scheme_id") or scheme.get("benchmark_id") or scheme.get("_id")
-        
+
         # Try to use canonical rules if available
         canonical_rules = scheme.get("canonical_rules")
         if isinstance(canonical_rules, dict) and "rules" in canonical_rules:
             try:
                 eligible, details = evaluate_canonical_rules(
-                    citizen_profile, 
-                    canonical_rules, 
+                    citizen_profile,
+                    canonical_rules,
                     show_details=True
                 )
                 return {
@@ -205,12 +205,12 @@ class EligibilityAgent(AIBaseAgent):
             except Exception as e:
                 print(f"WARNING: Canonical rules evaluation failed for {scheme_id}: {str(e)[:100]}")
                 print(f"Falling back to legacy eligibility matrix...")
-        
+
         # Fallback to legacy matrix logic
         rules = self.precomputed_rules.get(str(scheme_id), {})
         if not rules:
             rules = {}
-        
+
         user = {
             "age": citizen_profile.get("age"),
             "gender": str(citizen_profile.get("gender") or "").lower(),
@@ -218,11 +218,11 @@ class EligibilityAgent(AIBaseAgent):
             "occupation": str(citizen_profile.get("occupation") or "").lower(),
             "monthly_income": citizen_profile.get("monthly_income")
         }
-        
+
         matrix = self.build_eligibility_matrix(user, rules)
         failed = [k for k, v in matrix.items() if v["status"] == "FAIL"]
         eligible = len(failed) == 0
-        
+
         return {
             "eligible": eligible,
             "method": "fallback_matrix",
@@ -417,7 +417,7 @@ Return JSON only:
         raw = self.generate_answer(prompt, max_tokens=512)
         rules = self.safe_json_parse(raw)
         return rules
-    
+
     def normalize_rules(self, rules: dict) -> dict:
         """
         Convert numeric fields from strings to numbers.
@@ -430,5 +430,5 @@ Return JSON only:
                 except ValueError:
                     rules[k] = None  # fallback if conversion fails
         return rules
-    
+
 

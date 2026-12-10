@@ -55,4 +55,3 @@ def test_low_confidence_extraction_is_missing_not_conflicting():
     result = reconcile_profile_evidence({"age": 20}, evidence, evaluated_at="2025-01-01T00:00:00Z")
     age = next(item for item in result["attributes"] if item["attribute"] == "age")
     assert age["status"] == "missing"
-

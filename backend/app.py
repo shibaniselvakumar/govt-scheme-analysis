@@ -33,13 +33,13 @@ from flask_sqlalchemy import SQLAlchemy
 app = Flask(__name__)
 
 # Configure CORS before initializing database
-CORS(app, resources={r"/*": {"origins": "*"}}, 
+CORS(app, resources={r"/*": {"origins": "*"}},
      methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
      allow_headers=["Content-Type", "Authorization"])
 
 # Replace PASSWORD with the postgres password you set in pgAdmin
 app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get(
-    "CIP_DATABASE_URL", "postgresql://postgres:shibani@localhost:5432/schemes_users"
+    "CIP_DATABASE_URL", "postgresql+psycopg2://raamji@localhost:5432/schemes_users"
 )
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
@@ -177,7 +177,7 @@ def load_benchmark_schemes():
         client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
         db = client["policy_db"]
         schemes_collection = db["schemes"]
-        
+
         # If DB already has benchmark data, populate in-memory list and return
         benchmark_count = schemes_collection.count_documents({"is_benchmark": True})
         if benchmark_count > 0:
@@ -185,7 +185,7 @@ def load_benchmark_schemes():
             for doc in schemes_collection.find({"is_benchmark": True}):
                 india_welfare_records.append(doc)
             return True
-        
+
         print("📥 Downloading IndiaWelfare-606 benchmark dataset from HuggingFace...")
         from huggingface_hub import snapshot_download
 
@@ -266,7 +266,7 @@ def load_benchmark_schemes():
                     "loaded_at": datetime.utcnow(),
                     "raw_record": record,
                 }
-                
+
                 # Phase 2: Normalize eligibility rules if present
                 eligibility_rules = scheme_doc.get("eligibility_rules_json")
                 if eligibility_rules:
@@ -274,7 +274,7 @@ def load_benchmark_schemes():
                         # Parse if it's a string
                         if isinstance(eligibility_rules, str):
                             eligibility_rules = json.loads(eligibility_rules) if eligibility_rules.strip() else []
-                        
+
                         # Normalize to canonical format
                         if isinstance(eligibility_rules, list) and len(eligibility_rules) > 0:
                             canonical_rules = normalize_benchmark_rules(
@@ -303,7 +303,7 @@ def load_benchmark_schemes():
 
         print(f"✅ Loaded {inserted} benchmark schemes into MongoDB and in-memory from HuggingFace")
         return inserted > 0
-        
+
     except Exception as e:
         print(f"⚠️  Warning: Could not load benchmark data: {str(e)[:150]}")
         return False
@@ -376,7 +376,7 @@ def initialize_agents():
     # Load FAISS indexes
     FIELDS = ["description", "eligibility_text", "documents_required_text", "benefits_text"]
     for field in FIELDS:
-        path = f"../faiss_indexes/faiss_index_{field}.pkl"
+        path = f"../indexes/faiss_index_{field}.pkl"
         if os.path.exists(path):
             with open(path, "rb") as f:
                 faiss_indexes[field] = pickle.load(f)
@@ -387,7 +387,7 @@ def initialize_agents():
     client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
     db = client["policy_db"]
     schemes_collection = db["schemes"]
-    
+
     # Agents
     try:
         llm = LocalLLM()
@@ -522,10 +522,10 @@ def benchmark_status():
         client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
         db = client["policy_db"]
         schemes_collection = db["schemes"]
-        
+
         benchmark_count = schemes_collection.count_documents({"is_benchmark": True})
         total_count = schemes_collection.count_documents({})
-        
+
         return jsonify({
             "benchmark_schemes": benchmark_count,
             "total_schemes": total_count,
@@ -582,7 +582,7 @@ def health():
         client = MongoClient("mongodb://localhost:27017/", serverSelectionTimeoutMS=5000)
         db = client["policy_db"]
         benchmark_count = db["schemes"].count_documents({"is_benchmark": True})
-        
+
         return jsonify({
             "status": "ok",
             "agents_ready": AGENTS_READY,
@@ -799,7 +799,7 @@ def save_profile():
     # Saving a profile only needs PostgreSQL. Agent/vector initialization is
     # deliberately skipped here: on a cold start it takes ~20s and, when the
     # search stack is degraded, it used to leave the form stuck on "Saving".
-    data = request.get_json() 
+    data = request.get_json()
     if not data:
         return jsonify({"error": "Invalid JSON"}), 400
 
@@ -812,7 +812,7 @@ def save_profile():
         occupation=data["occupation"],
         monthly_income=data["monthly_income"]
     )
-    
+
     db.session.add(user)
     db.session.commit()
 
@@ -862,10 +862,19 @@ def search_schemes():
         user_profile, retrieved
     )
 
+    retrieved_by_id = {
+        str(item.get("scheme_id") or item.get("_id")): item
+        for item in retrieved
+    }
+    eligible_ids = {str(item.get("scheme_id") or item.get("_id")) for item in eligible}
+    rejected_by_id = {str(item.get("scheme_id") or item.get("_id")): item for item in rejected}
+    rejected_ids = set(rejected_by_id)
+
     def enrich(schemes):
         enriched = []
         for s in schemes:
             sid = str(s.get("scheme_id") or s.get("_id"))
+            retrieval_row = retrieved_by_id.get(sid, {})
             try:
                 full = schemes_collection.find_one({"_id": ObjectId(sid)})
             except Exception:
@@ -873,6 +882,50 @@ def search_schemes():
 
             s["_id"] = sid
             s["scheme_id"] = sid
+            for score_field in ("similarity_score", "semantic_score", "query_overlap", "occupation_overlap", "profile_score", "rank"):
+                if score_field not in s and score_field in retrieval_row:
+                    s[score_field] = retrieval_row[score_field]
+            # Keep the retriever's independently measured contributions when
+            # EligibilityAgent returns a separate result object.
+            components = dict(retrieval_row.get("component_scores") or s.get("component_scores") or {})
+            for factor in ("relevance", "profile_alignment"):
+                components.setdefault(factor, {
+                    "score": None,
+                    "status": "unavailable",
+                    "provenance": "PolicyRetrieverAgent component not present for this scheme",
+                })
+            rejected_result = rejected_by_id.get(sid, {})
+            has_unknown_rule = bool(rejected_result.get("unknown_fields")) or any(
+                rule.get("status") == "UNKNOWN"
+                for rule in (rejected_result.get("per_rule_results") or [])
+                if isinstance(rule, dict)
+            ) or any(
+                value.get("status") == "UNKNOWN"
+                for value in (rejected_result.get("eligibility_matrix") or {}).values()
+                if isinstance(value, dict)
+            )
+            eligibility_status = (
+                "eligible" if sid in eligible_ids else
+                "unknown" if sid in rejected_ids and has_unknown_rule else
+                "ineligible" if sid in rejected_ids else "unknown"
+            )
+            components["eligibility"] = {
+                "score": 1.0 if eligibility_status == "eligible" else 0.0 if eligibility_status == "ineligible" else None,
+                "status": eligibility_status,
+                "provenance": "EligibilityAgent hard gate; UNKNOWN criteria stay unknown in diagnostics and the gate is unchanged",
+            }
+            components["document_trust"] = {
+                "score": None,
+                "status": "unavailable",
+                "provenance": "No independent scheme-level document-trust score exists",
+            }
+            components["completion_readiness"] = {
+                "score": None,
+                "status": "unavailable",
+                "provenance": "No authenticated citizen-scoped application-step progress contract is available",
+            }
+            s["component_scores"] = components
+            s["unattributed_ranking_adjustments"] = retrieval_row.get("unattributed_ranking_adjustments", {})
 
             if full:
                 s["description"] = full.get("description", "")
@@ -918,6 +971,9 @@ def search_schemes():
         "top_schemes": enrich(retrieved),
         "eligible_schemes": enrich(eligible),
         "rejected_schemes": enrich(rejected),
+        "completion_ranking": [],
+        "readiness_recommendations": [],
+        "completion_ranking_status": "blocked_missing_authenticated_progress_contract",
         "_system": system_snapshot
     }))
 
@@ -948,8 +1004,12 @@ def get_required_documents():
         scheme_id=scheme_id,
         raw_documents_text=scheme.get("documents_required_text", "")
     )
-
-    return jsonify({"required_documents": serialize(required_docs)})
+    extraction = doc_agent.extract_required_documents(scheme_id, scheme.get("documents_required_text", ""))
+    return jsonify({
+        "required_documents": serialize(required_docs),
+        "requirements_status": extraction.get("requirements_status", "unknown"),
+        "source": "mongodb.documents_required_text",
+    })
 
 
 # -------------------- DOCUMENT VALIDATION --------------------
@@ -964,6 +1024,7 @@ def validate_document():
     file = request.files["file"]
     scheme_id = request.form.get("scheme_id")
     document_type = request.form.get("document_type")
+    requested_citizen_id = request.form.get("citizen_id")
     workflow_id = request.form.get("workflow_id")
     workflow_user_id = request.form.get("user_id", type=int)
     try:
@@ -991,6 +1052,11 @@ def validate_document():
         workflow_history_count = len(workflow_controller.export_state(workflow_id).get("evidence_history", []))
         user_profile = workflow_snapshot.get("current_profile", {})
 
+    # A workflow's database owner is preferred after its existing owner check.
+    # A legacy client ID is used only as an in-memory namespace, not as
+    # authentication or authorization, and is never used as readiness input.
+    document_owner_id = str(workflow_user_id) if workflow_row else requested_citizen_id
+
     if not file or file.filename == "":
         return jsonify({"error": "Invalid file"}), 400
 
@@ -999,6 +1065,18 @@ def validate_document():
 
     if not allowed_file(file.filename):
         return jsonify({"error": f"File type not allowed. Allowed: {', '.join(ALLOWED_EXTENSIONS)}"}), 400
+
+    # Load the scheme and its actual MongoDB requirements before saving bytes.
+    try:
+        source_scheme = schemes_collection.find_one({"_id": ObjectId(scheme_id)})
+    except Exception:
+        source_scheme = schemes_collection.find_one({"_id": scheme_id})
+    if not source_scheme:
+        return jsonify({"error": "Scheme not found"}), 404
+    try:
+        doc_agent.get_required_documents(scheme_id, source_scheme.get("documents_required_text", ""))
+    except Exception as e:
+        return jsonify({"error": f"Could not load scheme document rules: {str(e)}"}), 500
 
     print(f"\n📋 DOCUMENT VALIDATION START")
     print(f"  Scheme ID: {scheme_id}")
@@ -1010,7 +1088,7 @@ def validate_document():
     timestamp = int(time.time())
     filename = f"{timestamp}_{filename}"
     path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-    
+
     try:
         file.save(path)
         if not os.path.exists(path):
@@ -1034,6 +1112,7 @@ def validate_document():
             document_type,
             {"file_path": path},
             profile=user_profile,
+            citizen_id=document_owner_id,
         )
         print(f"  📋 Validation result: {result}")
     except Exception as e:
@@ -1108,7 +1187,7 @@ def validate_document():
 
     # ===== STEP 5: GET VALIDATION MATRIX =====
     try:
-        status_snapshot = doc_agent.get_document_validation_status(scheme_id)
+        status_snapshot = doc_agent.get_document_validation_status(scheme_id, citizen_id=document_owner_id)
         print(f"\n📊 DOCUMENT VALIDATION MATRIX")
         print(json.dumps(status_snapshot, indent=2))
     except Exception as e:
@@ -1150,10 +1229,10 @@ def validate_document():
             "confidence_score": result.get("confidence", 0.0)
         }
     }
-    
+
     print(f"\n✅ RESPONSE: {response}\n")
     return jsonify(response)
-    
+
 
 # -------------------- PATHWAY GENERATION --------------------
 @app.route("/api/generate-guidance", methods=["POST"])

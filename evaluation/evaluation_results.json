@@ -1,0 +1,146 @@
+{
+  "candidate_query_count": 20,
+  "candidate_count": 500,
+  "adjudicated_query_scheme_labels": 0,
+  "annotation_validation": {
+    "annotation_rows": 0,
+    "annotator_rows": 0,
+    "adjudicated_query_scheme_pairs": 0,
+    "pending_candidate_pairs": 500
+  },
+  "queries_with_any_adjudicated_label": 0,
+  "five_factor_leave_one_out": {
+    "status": "blocked",
+    "reason": "An explicit validated weight for each factor is required; current factors are not independently measurable.",
+    "unavailable_factors": [
+      "eligibility",
+      "document_trust",
+      "completion_readiness"
+    ],
+    "weights_configured": false
+  },
+  "member1_conflicts": "unknown: no real adapter connected",
+  "registration_status": "unknown unless scheme text states a requirement; no citizen registration store",
+  "ablation_variants": {
+    "baseline_existing_only": {
+      "top10_burden_average": {
+        "avg_remaining_steps": null,
+        "unknown_remaining_steps_count": 10.0,
+        "unknown_requirements_count": 9.35,
+        "avg_known_remaining_document_actions": 0.355,
+        "avg_missing_optional_documents": 0.035,
+        "avg_readiness_score_full_set": 0.0343,
+        "avg_missing_mandatory_documents": 0.355,
+        "count": 10.0,
+        "avg_readiness_score": 0.0,
+        "top_k": 10.0,
+        "avg_total_application_steps_listed": 12.575
+      },
+      "quality_metrics": null
+    },
+    "plus_document_burden": {
+      "top10_burden_average": {
+        "avg_remaining_steps": null,
+        "unknown_remaining_steps_count": 10.0,
+        "unknown_requirements_count": 9.9,
+        "avg_known_remaining_document_actions": 0.29,
+        "avg_missing_optional_documents": 0.045,
+        "avg_readiness_score_full_set": 0.0343,
+        "avg_missing_mandatory_documents": 0.29,
+        "count": 10.0,
+        "avg_readiness_score": 0.7,
+        "top_k": 10.0,
+        "avg_total_application_steps_listed": 12.995
+      },
+      "quality_metrics": null
+    },
+    "plus_step_burden": {
+      "top10_burden_average": {
+        "avg_remaining_steps": null,
+        "unknown_remaining_steps_count": 10.0,
+        "unknown_requirements_count": 9.35,
+        "avg_known_remaining_document_actions": 0.355,
+        "avg_missing_optional_documents": 0.035,
+        "avg_readiness_score_full_set": null,
+        "avg_missing_mandatory_documents": 0.355,
+        "count": 10.0,
+        "avg_readiness_score": null,
+        "top_k": 10.0,
+        "avg_total_application_steps_listed": 12.575
+      },
+      "quality_metrics": null
+    },
+    "plus_all_burden": {
+      "top10_burden_average": {
+        "avg_remaining_steps": null,
+        "unknown_remaining_steps_count": 10.0,
+        "unknown_requirements_count": 9.9,
+        "avg_known_remaining_document_actions": 0.29,
+        "avg_missing_optional_documents": 0.045,
+        "avg_readiness_score_full_set": 0.0343,
+        "avg_missing_mandatory_documents": 0.29,
+        "count": 10.0,
+        "avg_readiness_score": 0.7,
+        "top_k": 10.0,
+        "avg_total_application_steps_listed": 12.995
+      },
+      "quality_metrics": null
+    },
+    "full_extended_model": {
+      "top10_burden_average": {
+        "avg_remaining_steps": null,
+        "unknown_remaining_steps_count": 10.0,
+        "unknown_requirements_count": 9.9,
+        "avg_known_remaining_document_actions": 0.29,
+        "avg_missing_optional_documents": 0.045,
+        "avg_readiness_score_full_set": 0.0343,
+        "avg_missing_mandatory_documents": 0.29,
+        "count": 10.0,
+        "avg_readiness_score": 0.7,
+        "top_k": 10.0,
+        "avg_total_application_steps_listed": 12.995
+      },
+      "quality_metrics": null
+    }
+  },
+  "sensitivity": {
+    "alpha_values": [
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      0.9
+    ],
+    "burden_weight_sets": [
+      {
+        "documents": 0.45,
+        "effort": 0.25,
+        "registration": 0.15,
+        "conflict": 0.15
+      },
+      {
+        "documents": 0.6,
+        "effort": 0.2,
+        "registration": 0.1,
+        "conflict": 0.1
+      },
+      {
+        "documents": 0.3,
+        "effort": 0.4,
+        "registration": 0.15,
+        "conflict": 0.15
+      }
+    ],
+    "mean_top10_overlap_vs_default": 0.997,
+    "query_variant_comparisons": 300,
+    "interpretation": "stability/descriptive only; not quality evidence without adjudicated labels"
+  },
+  "evaluation_metrics": "blocked until adjudicated relevance annotations exist",
+  "limitations": [
+    "Candidate pool includes retrieval top-25 only",
+    "Queries use synthetic profile scenarios",
+    "No ground-truth relevance labels yet",
+    "Ablation tests available burden components; the five conceptual original factors are not separately scored",
+    "Conflict and citizen registration data are unavailable"
+  ]
+}

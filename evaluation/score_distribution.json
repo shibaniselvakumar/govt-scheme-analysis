@@ -1,0 +1,62 @@
+{
+  "dataset": "annotation_candidates.jsonl",
+  "query_count": 20,
+  "candidate_count": 500,
+  "unique_scheme_count": 360,
+  "split_query_counts": {
+    "train": 12,
+    "dev": 4,
+    "test": 4
+  },
+  "duplicate_query_scheme_pairs": 0,
+  "label_status_counts": {
+    "pending": 500,
+    "labeled": 0
+  },
+  "score_distributions": {
+    "raw_retrieval_score": {
+      "count": 500,
+      "min": 0.39725720585245455,
+      "p25": 0.6777722641897799,
+      "median": 0.7741606712446729,
+      "p75": 0.8518909624585962,
+      "p95": 0.9330105835247817,
+      "max": 1.0405324227781432,
+      "fraction_at_or_above_2_4": 0.0
+    },
+    "semantic_score": {
+      "count": 500,
+      "min": 0.06526017379668744,
+      "p25": 0.21237627644002283,
+      "median": 0.340915073307484,
+      "p75": 0.42325809706053424,
+      "p95": 0.4823162957884418,
+      "max": 0.5475705524987743
+    },
+    "profile_score": {
+      "count": 500,
+      "min": 0.0,
+      "p25": 0.1,
+      "median": 0.1,
+      "p75": 0.15,
+      "p95": 0.2,
+      "max": 0.25
+    },
+    "current_normalized_suitability": {
+      "count": 500,
+      "min": 0.16552383577185606,
+      "p25": 0.282405110079075,
+      "median": 0.32256694635194705,
+      "p75": 0.35495456769108175,
+      "p95": 0.3887544098019924,
+      "max": 0.4335551761575597
+    }
+  },
+  "provenance": "actual PolicyRetrieverAgent outputs over MongoDB schemes and local FAISS/embedding model; profile inputs are synthetic scenarios",
+  "limitations": [
+    "No human relevance or eligibility labels",
+    "Scores cover top-25 retrieval candidates, not all 3,400 schemes",
+    "Composite relevance/profile score is not a calibrated probability",
+    "Only three exposed numeric fields can be summarized; document trust and pathway readiness are not separately scored by the retriever"
+  ]
+}

@@ -4,6 +4,7 @@ from .ai_agents_base import AIBaseAgent
 import json
 import re
 import os
+import hashlib
 from datetime import datetime, timezone
 from PIL import Image
 import pytesseract
@@ -63,45 +64,91 @@ class DocumentValidationAgent(AIBaseAgent):
     # --------------------------------------------------
     def extract_required_documents(self, scheme_id: str, raw_text: str = "") -> dict:
         """
-        Returns structured document rules for a scheme.
-        Uses precomputed JSON first; falls back to default documents if missing.
+        Extract requirements conservatively from authoritative scheme text.
+        Empty/ambiguous text is explicitly unknown; generic requirements are
+        never substituted. Precomputed records are intentionally not trusted.
         """
-        if scheme_id in self.doc_rules:
-            return self.doc_rules[scheme_id]
+        source = re.sub(r"\s+", " ", str(raw_text or "")).strip()
+        digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
+        cache_key = (str(scheme_id), digest)
+        if cache_key in self.doc_rules:
+            return self.doc_rules[cache_key]
 
-        # Try precomputed first
-        if scheme_id in self.precomputed_docs:
-            precomp = self.precomputed_docs[scheme_id]
-            docs_list = precomp.get("documents", [])
-
-            # If docs_list is empty or None, use default documents
-            if not docs_list:
-                docs_list = ["Aadhaar Card", "Income Certificate", "Ration Card"]
-
-            required_documents = {}
-            for doc in docs_list:
-                # Normalize to snake_case for consistency
-                key = doc.lower().replace(" ", "_").replace("(", "").replace(")", "").strip("_")
-                required_documents[key] = {
-                    "mandatory": True,
-                    "description": doc,
-                }
-
-            self.doc_rules[scheme_id] = {"required_documents": required_documents}
-            return self.doc_rules[scheme_id]
-
-        # Fall back to default documents if scheme not in precomputed
-        default_docs = ["Aadhaar Card", "Income Certificate", "Ration Card"]
         required_documents = {}
-        for doc in default_docs:
-            key = doc.lower().replace(" ", "_").replace("(", "").replace(")", "").strip("_")
-            required_documents[key] = {
-                "mandatory": True,
-                "description": doc,
-            }
-        
-        self.doc_rules[scheme_id] = {"required_documents": required_documents}
-        return self.doc_rules[scheme_id]
+        # Split only on explicit list boundaries. Commas and sentence stops
+        # are safe boundaries; whitespace alone is not, since descriptions
+        # commonly contain meaningful multiword names.
+        pieces = re.split(r"\s*(?:\n+|[;•●▪]+|\s+[—–-]\s+|,(?:\s+|$)|\.(?:\s+|$))\s*", source)
+        for piece in pieces:
+            original = piece.strip(" \t\r\n:;,.•-–—")
+            if not original:
+                continue
+            lower = original.lower()
+            status = "unclassified"
+            if re.search(r"\b(optional|if available|where available|may submit)\b", lower):
+                status = "optional"
+            elif re.search(r"\b(if applicable|where applicable|in case of|if the applicant|for applicants with|in the event)\b", lower):
+                status = "conditional"
+            elif re.search(r"\b(mandatory|must submit|required|shall submit)\b", lower):
+                status = "mandatory"
+            # Ignore broad prose without document/evidence language, rather
+            # than pretending every sentence is a document requirement.
+            if not re.search(r"\b(document|certificate|proof|card|identity|photo|photograph|affidavit|letter|report|record|passbook|statement|license|licence|registration)\b", lower):
+                continue
+            name = re.sub(r"^(?:documents?\s+(?:required|to be submitted)\s*:?\s*)", "", original, flags=re.I).strip()
+            key = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+            if not key:
+                continue
+            required_documents.setdefault(key, {
+                "mandatory": status == "mandatory",
+                "requirement_status": status,
+                "description": name,
+                "source": "mongodb.documents_required_text",
+            })
+        # Optional local classification for the ambiguous case only. The LLM
+        # may classify source spans but cannot introduce a new requirement.
+        if source and self.llm and required_documents and all(
+            item["requirement_status"] == "unclassified" for item in required_documents.values()
+        ):
+            prompt = (
+                "Classify document requirements found verbatim in the source. "
+                'Return JSON only: [{"description":"exact source phrase",'
+                '"status":"mandatory|optional|conditional|unclassified"}]. '
+                "Do not add or paraphrase documents. Source: " + source
+            )
+            try:
+                raw_output = self.generate_answer(prompt, max_tokens=512)
+                match = re.search(r"\[[\s\S]*\]", raw_output or "")
+                proposed = json.loads(match.group(0)) if match else None
+                if isinstance(proposed, list):
+                    by_description = {item["description"]: item for item in required_documents.values()}
+                    for candidate in proposed:
+                        if not isinstance(candidate, dict):
+                            continue
+                        description = candidate.get("description")
+                        status = candidate.get("status")
+                        if (description not in by_description or status not in {"mandatory", "optional", "conditional", "unclassified"}
+                                or description.casefold() not in source.casefold()):
+                            continue
+                        by_description[description]["requirement_status"] = status
+                        by_description[description]["mandatory"] = status == "mandatory"
+                        by_description[description]["source"] = "mongodb.documents_required_text; local-llm-classified"
+            except (ValueError, TypeError, AttributeError):
+                # Preserve deterministic entries as unclassified on bad output.
+                pass
+        result = {
+            "required_documents": required_documents,
+            "requirements_status": (
+                "unknown" if not required_documents else
+                "partial" if any(d["requirement_status"] in {"conditional", "unclassified"} for d in required_documents.values()) else
+                "known"
+            ),
+            "source_hash": digest,
+            "scheme_id": str(scheme_id),
+        }
+        self.doc_rules[cache_key] = result
+        self.doc_rules[str(scheme_id)] = result
+        return result
 
     # --------------------------------------------------
     # 🔹 Public API
@@ -113,7 +160,7 @@ class DocumentValidationAgent(AIBaseAgent):
         scheme_rules = self.extract_required_documents(scheme_id, raw_documents_text)
         return scheme_rules.get("required_documents", {})
 
-    def validate_single_document(self, scheme_id: str, document_type: str, document_payload: dict, profile: dict | None = None) -> dict:
+    def validate_single_document(self, scheme_id: str, document_type: str, document_payload: dict, profile: dict | None = None, citizen_id: str | None = None) -> dict:
 
         required_docs = self.doc_rules.get(scheme_id, {}).get("required_documents", {})
 
@@ -137,6 +184,7 @@ class DocumentValidationAgent(AIBaseAgent):
             source=source_path,
         )
         self.evidence_history.append({
+            "citizen_id": str(citizen_id) if citizen_id is not None else None,
             "scheme_id": str(scheme_id),
             "document_type": document_type,
             "source": {"kind": "document_upload", "file_path": source_path},
@@ -145,10 +193,11 @@ class DocumentValidationAgent(AIBaseAgent):
             "extracted_evidence": extracted_evidence,
         })
         reconciliation = reconcile_profile_evidence(profile, extracted_evidence)
-        self.reconciliation_history.append({"scheme_id": str(scheme_id), **reconciliation})
+        self.reconciliation_history.append({"citizen_id": str(citizen_id) if citizen_id is not None else None, "scheme_id": str(scheme_id), **reconciliation})
 
-        self.user_documents.setdefault(scheme_id, {})
-        self.user_documents[scheme_id][document_type] = {
+        document_owner_key = (str(citizen_id) if citizen_id is not None else None, str(scheme_id))
+        self.user_documents.setdefault(document_owner_key, {})
+        self.user_documents[document_owner_key][document_type] = {
             "mandatory": required_docs[document_type].get("mandatory", True),
             "submitted": True,
             "status": status,
@@ -171,7 +220,7 @@ class DocumentValidationAgent(AIBaseAgent):
             "reconciliation": reconciliation,
         }
 
-    def get_document_validation_status(self, scheme_id: str) -> dict:
+    def get_document_validation_status(self, scheme_id: str, citizen_id: str | None = None) -> dict:
         """
         Builds document validation matrix
         """
@@ -184,13 +233,15 @@ class DocumentValidationAgent(AIBaseAgent):
             }
     
         required_docs = self.doc_rules.get(scheme_id, {}).get("required_documents", {})
-        submitted_docs = self.user_documents.get(scheme_id, {})
+        submitted_docs = self.user_documents.get((str(citizen_id) if citizen_id is not None else None, str(scheme_id)), {})
 
         matrix = {}
         final_status = "COMPLETE"
+        has_unknown_requirement = False
 
         for doc_type, rule in required_docs.items():
             mandatory = rule.get("mandatory", True)
+            requirement_status = rule.get("requirement_status", "mandatory" if mandatory else "optional")
             submitted = submitted_docs.get(doc_type)
 
             if not submitted:
@@ -202,6 +253,7 @@ class DocumentValidationAgent(AIBaseAgent):
 
             matrix[doc_type] = {
                 "mandatory": mandatory,
+                "requirement_status": requirement_status,
                 "user_submitted": bool(submitted),
                 "status": status,
                 "reason": reason
@@ -212,6 +264,11 @@ class DocumentValidationAgent(AIBaseAgent):
                     final_status = "INCOMPLETE"
                 elif status == "FAIL":
                     final_status = "FAILED"
+            elif requirement_status in {"conditional", "unclassified"}:
+                has_unknown_requirement = True
+
+        if final_status == "COMPLETE" and has_unknown_requirement:
+            final_status = "UNKNOWN"
 
         return {
             "scheme_id": scheme_id,

@@ -1,7 +1,11 @@
 // API utility functions
 import axios from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+// Relative by default so requests go through Vite's dev proxy (vite.config.js
+// forwards /api -> http://127.0.0.1:5000). A hardcoded absolute URL here would
+// bypass that proxy and require the backend to be reachable as a literal
+// cross-origin host, which breaks in sandboxed/remote browser contexts.
+const API_BASE_URL = import.meta.env.VITE_API_URL || ''
 
 // Create axios instance with base URL
 const api = axios.create({

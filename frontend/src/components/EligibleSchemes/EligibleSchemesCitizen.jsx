@@ -37,6 +37,7 @@ export default function EligibleSchemesCitizen() {
   const [schemes, setSchemes] = useState([])
   const [eligible, setEligible] = useState([])
   const [rejected, setRejected] = useState([])
+  const [completionRankingStatus, setCompletionRankingStatus] = useState('unavailable')
   const [selected, setSelected] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -44,6 +45,16 @@ export default function EligibleSchemesCitizen() {
   const [detailScheme, setDetailScheme] = useState(null)
   const [expandedReason, setExpandedReason] = useState(null)
   const fatalError = Boolean(error) && schemes.length === 0 && !loading
+
+  const eligibilityStatus = (scheme) => {
+    const supplied = scheme?.component_scores?.eligibility?.status
+    if (['eligible', 'ineligible', 'unknown'].includes(supplied)) return supplied
+    if (eligible.some((item) => schemeId(item) === schemeId(scheme))) return 'eligible'
+    const hasUnknownRule = Boolean(scheme?.unknown_fields?.length) ||
+      (scheme?.per_rule_results || []).some((rule) => rule?.status === 'UNKNOWN') ||
+      Object.values(scheme?.eligibility_matrix || {}).some((rule) => rule?.status === 'UNKNOWN')
+    return hasUnknownRule ? 'unknown' : 'ineligible'
+  }
 
   const load = async () => {
     setLoading(true)
@@ -55,6 +66,7 @@ export default function EligibleSchemesCitizen() {
       setSchemes(response.data.top_schemes || [])
       setEligible(eligibleResults)
       setRejected(rejectedResults)
+      setCompletionRankingStatus(response.data.completion_ranking_status || 'unavailable')
       setEligibleSchemes(eligibleResults)
       setEligibilityRun({
         schemes: response.data.top_schemes || [],
@@ -62,10 +74,16 @@ export default function EligibleSchemesCitizen() {
         rejectedSchemes: rejectedResults,
         updatedAt: new Date().toISOString(),
       })
+      const unknownCount = rejectedResults.filter((item) => {
+          const status = item?.component_scores?.eligibility?.status
+          return status === 'unknown' || Boolean(item?.unknown_fields?.length) ||
+            (item?.per_rule_results || []).some((rule) => rule?.status === 'UNKNOWN') ||
+            Object.values(item?.eligibility_matrix || {}).some((rule) => rule?.status === 'UNKNOWN')
+      }).length
       addActivity({
         kind: 'eligibility',
         title: 'Eligibility rules evaluated',
-        detail: `${eligibleResults.length} scheme(s) eligible · ${rejectedResults.length} not eligible`,
+        detail: `${eligibleResults.length} eligible · ${rejectedResults.length - unknownCount} ineligible · ${unknownCount} unknown`,
         timestamp: new Date().toISOString(),
       })
     } catch (err) {
@@ -129,7 +147,7 @@ export default function EligibleSchemesCitizen() {
           </div>
 
           {!fatalError && (
-            <div className="mt-7 grid gap-3 sm:grid-cols-3">
+            <div className="mt-7 grid gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-ink-100 bg-surface-tint/60 px-4 py-3">
                 <p className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">Evaluated</p>
                 <p className="mt-1 text-xl font-semibold tabular text-ink-900">{schemes.length}</p>
@@ -139,8 +157,12 @@ export default function EligibleSchemesCitizen() {
                 <p className="mt-1 text-xl font-semibold tabular text-emerald-800">{eligible.length}</p>
               </div>
               <div className="rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-3">
-                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-rose-700">Not eligible</p>
-                <p className="mt-1 text-xl font-semibold tabular text-rose-800">{rejected.length}</p>
+                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-rose-700">Ineligible</p>
+                <p className="mt-1 text-xl font-semibold tabular text-rose-800">{rejected.filter((item) => eligibilityStatus(item) === 'ineligible').length}</p>
+              </div>
+              <div className="rounded-xl border border-amber-100 bg-amber-50/70 px-4 py-3">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wide text-amber-700">Unknown</p>
+                <p className="mt-1 text-xl font-semibold tabular text-amber-800">{rejected.filter((item) => eligibilityStatus(item) === 'unknown').length}</p>
               </div>
             </div>
           )}
@@ -148,6 +170,11 @@ export default function EligibleSchemesCitizen() {
       </div>
 
       <div className="container-page pt-6">
+        {completionRankingStatus !== 'available' && (
+          <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-900">
+            Personal completion readiness is unavailable until application steps can be linked to a verified citizen account. Eligibility and relevance remain separate assessments.
+          </div>
+        )}
         {error && (
           <div role="alert" className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
             <p className="text-[12.5px] text-rose-700">{error}</p>
@@ -161,7 +188,7 @@ export default function EligibleSchemesCitizen() {
               <div className="inline-flex rounded-xl border border-ink-200 bg-white p-1 shadow-soft">
                 {[
                   { key: 'eligible', label: 'Eligible', count: eligible.length },
-                  { key: 'rejected', label: 'Not eligible', count: rejected.length },
+                  { key: 'rejected', label: 'Ineligible / unknown', count: rejected.length },
                 ].map((item) => (
                   <button
                     key={item.key}
@@ -284,11 +311,23 @@ export default function EligibleSchemesCitizen() {
                   return (
                     <article key={id} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-soft sm:p-5">
                       <div className="flex items-start gap-3">
-                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-rose-100 bg-rose-50 text-rose-600">
-                          <XCircle className="h-3.5 w-3.5" />
+                        <span className={cx(
+                          'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border',
+                          eligibilityStatus(scheme) === 'unknown'
+                            ? 'border-amber-100 bg-amber-50 text-amber-700'
+                            : 'border-rose-100 bg-rose-50 text-rose-600',
+                        )}>
+                          {eligibilityStatus(scheme) === 'unknown' ? (
+                            <HelpCircle className="h-3.5 w-3.5" />
+                          ) : (
+                            <XCircle className="h-3.5 w-3.5" />
+                          )}
                         </span>
                         <div className="min-w-0 flex-1">
                           <h2 className="text-[13.5px] font-semibold text-ink-900">{schemeName(scheme)}</h2>
+                          <Badge tone={eligibilityStatus(scheme) === 'unknown' ? 'warning' : 'danger'}>
+                            {eligibilityStatus(scheme) === 'unknown' ? 'Unknown — review needed' : 'Ineligible on current profile'}
+                          </Badge>
                           <p className="mt-1 text-[11.5px] leading-relaxed text-ink-500">
                             {reason || 'This scheme did not pass the available eligibility rules.'}
                           </p>
@@ -372,7 +411,7 @@ export default function EligibleSchemesCitizen() {
 
       <SchemeDetailSheet
         scheme={detailScheme}
-        eligibility={detailScheme ? (rejected.some((item) => schemeId(item) === schemeId(detailScheme)) ? 'rejected' : 'eligible') : 'unknown'}
+        eligibility={detailScheme ? eligibilityStatus(detailScheme) : 'unknown'}
         onClose={() => setDetailScheme(null)}
         primaryLabel="Continue to evidence"
       />
