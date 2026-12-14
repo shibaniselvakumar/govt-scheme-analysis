@@ -9,13 +9,12 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 import uuid
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, g
 from flask_cors import CORS
 import pickle
 import time
 import os
 from pathlib import Path
-from werkzeug.utils import secure_filename
 from pymongo import MongoClient
 from bson import ObjectId
 from datetime import datetime
@@ -26,10 +25,16 @@ import statistics
 import copy
 import hashlib
 import threading
+import secrets
+from functools import wraps
+from datetime import timedelta
+from werkzeug.security import generate_password_hash, check_password_hash
 
 #-------------------- MODELS --------------------
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import inspect as sqlalchemy_inspect
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 # Create Flask app instance first
 app = Flask(__name__)
@@ -58,6 +63,73 @@ class User(db.Model):
     monthly_income = db.Column(db.Numeric, nullable=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
     updated_at = db.Column(db.DateTime, server_default=db.func.now(), onupdate=db.func.now())
+
+
+class CitizenCredential(db.Model):
+    __tablename__ = "citizen_credentials"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    email = db.Column(db.String(254), nullable=False, unique=True, index=True)
+    password_hash = db.Column(db.String(512), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
+
+
+class CitizenSession(db.Model):
+    __tablename__ = "citizen_sessions"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    revoked_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
+
+
+class CitizenDocumentRecord(db.Model):
+    __tablename__ = "citizen_documents"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    scheme_id = db.Column(db.String(120), nullable=False, index=True)
+    document_type = db.Column(db.String(120), nullable=False)
+    storage_key = db.Column(db.String(255), nullable=False, unique=True)
+    validation_status = db.Column(db.String(40), nullable=False)
+    validation_json = db.Column(db.JSON, nullable=False, default=dict)
+    trust_json = db.Column(db.JSON, nullable=False, default=dict)
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
+
+
+class ApplicationPathwayVersion(db.Model):
+    __tablename__ = "application_pathway_versions"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    scheme_id = db.Column(db.String(120), nullable=False, index=True)
+    version = db.Column(db.String(64), nullable=False)
+    steps_json = db.Column(db.JSON, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "scheme_id", "version", name="uq_pathway_owner_scheme_version"),
+        db.UniqueConstraint("id", "user_id", "scheme_id", name="uq_pathway_version_owner_scheme"),
+    )
+
+
+class ApplicationStepProgress(db.Model):
+    __tablename__ = "application_step_progress"
+    id = db.Column(db.Integer, primary_key=True)
+    pathway_version_id = db.Column(db.Integer, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    scheme_id = db.Column(db.String(120), nullable=False, index=True)
+    step_id = db.Column(db.String(64), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="not_started")
+    updated_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now(), onupdate=db.func.now())
+    completed_at = db.Column(db.DateTime)
+    __table_args__ = (
+        db.UniqueConstraint("pathway_version_id", "step_id", name="uq_pathway_step_progress"),
+        db.CheckConstraint("status IN ('not_started', 'in_progress', 'completed', 'blocked')", name="ck_application_step_progress_status"),
+        db.ForeignKeyConstraint(
+            ["pathway_version_id", "user_id", "scheme_id"],
+            ["application_pathway_versions.id", "application_pathway_versions.user_id", "application_pathway_versions.scheme_id"],
+            ondelete="CASCADE", name="fk_progress_owned_pathway_version",
+        ),
+    )
 
 
 class EvidenceWorkflow(db.Model):
@@ -94,6 +166,7 @@ from llm.local_llm import LocalLLM
 from agents.policy_retriever_agent import PolicyRetrieverAgent
 from agents.eligibility_agent import EligibilityAgent
 from agents.document_validation_agent import DocumentValidationAgent
+from agents.document_trust import score_document_trust
 from agents.pathway_generation_agent import PathwayGenerationAgent
 from agents.rule_normalizer import normalize_benchmark_rules
 from agents.evidence_reconciliation import (
@@ -441,8 +514,72 @@ def initialize_agents():
 def ensure_m1_tables():
     global M1_TABLES_READY
     if not M1_TABLES_READY:
-        db.create_all()
+        db.metadata.create_all(bind=db.engine, tables=[User.__table__, EvidenceWorkflow.__table__, EvidenceEvent.__table__])
         M1_TABLES_READY = True
+
+
+MEMBER2_SCHEMA_TABLES = {
+    "citizen_credentials", "citizen_sessions", "citizen_documents",
+    "application_pathway_versions", "application_step_progress",
+}
+
+
+def member2_schema_ready():
+    try:
+        return MEMBER2_SCHEMA_TABLES.issubset(set(sqlalchemy_inspect(db.engine).get_table_names()))
+    except Exception:
+        return False
+
+
+def citizen_schema_ready():
+    try:
+        ensure_m1_tables()
+        return member2_schema_ready()
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.warning("Citizen schema is unavailable; apply the Member 2 migration and verify PostgreSQL connectivity.")
+        return False
+
+
+def authenticated_user():
+    """Resolve an opaque bearer session; never accept a user ID as identity."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    raw_token = header[7:].strip()
+    if len(raw_token) < 32:
+        return None
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    session = CitizenSession.query.filter_by(token_hash=token_hash, revoked_at=None).first()
+    now = datetime.utcnow()
+    if not session or session.expires_at <= now:
+        return None
+    return db.session.get(User, session.user_id)
+
+
+def require_citizen(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not citizen_schema_ready():
+            return jsonify({"error": "Citizen identity schema is unavailable. Apply backend/migrations/001_member2_citizen_progress.up.sql."}), 503
+        citizen = authenticated_user()
+        if not citizen:
+            return jsonify({"error": "Authentication required."}), 401
+        g.citizen = citizen
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def issue_citizen_session(user):
+    raw_token = secrets.token_urlsafe(40)
+    row = CitizenSession(
+        user_id=user.id,
+        token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+        expires_at=datetime.utcnow() + timedelta(hours=12),
+    )
+    db.session.add(row)
+    db.session.commit()
+    return raw_token
 
 
 def json_safe(value):
@@ -513,6 +650,33 @@ def get_owned_workflow(workflow_id, user_id):
     return row
 
 
+def hydrate_document_agent_documents(scheme_id, user_id):
+    """Restore PASS/FAIL upload state after process restart for this principal."""
+    owner_key = (str(user_id), str(scheme_id))
+    submitted = {}
+    for record in CitizenDocumentRecord.query.filter_by(user_id=user_id, scheme_id=str(scheme_id)).order_by(CitizenDocumentRecord.created_at.asc()).all():
+        submitted[record.document_type] = {
+            "mandatory": doc_agent.doc_rules.get(str(scheme_id), {}).get("required_documents", {}).get(record.document_type, {}).get("mandatory", True),
+            "submitted": True,
+            "status": record.validation_status,
+            "reason": (record.validation_json or {}).get("reason"),
+            "confidence": (record.validation_json or {}).get("confidence"),
+        }
+    doc_agent.user_documents[owner_key] = submitted
+
+
+@app.route("/api/schemes/<scheme_id>/documents", methods=["GET"])
+@require_citizen
+def list_citizen_scheme_documents(scheme_id):
+    rows = CitizenDocumentRecord.query.filter_by(user_id=g.citizen.id, scheme_id=str(scheme_id)).order_by(CitizenDocumentRecord.created_at.desc()).all()
+    return jsonify({"documents": [{
+        "id": row.id, "scheme_id": row.scheme_id, "document_type": row.document_type,
+        "validation_status": row.validation_status,
+        "trust": row.trust_json,
+        "uploaded_at": row.created_at.isoformat() if row.created_at else None,
+    } for row in rows]}), 200
+
+
 def restore_workflow(row):
     if workflow_controller is None:
         raise RuntimeError("Adaptive workflow controller is not initialized.")
@@ -521,6 +685,74 @@ def restore_workflow(row):
 
 
 # -------------------- ROUTES --------------------
+
+@app.route("/api/auth/register", methods=["POST"])
+def register_citizen():
+    if not citizen_schema_ready():
+        return jsonify({"error": "Citizen identity schema is unavailable. Apply backend/migrations/001_member2_citizen_progress.up.sql."}), 503
+    data = get_json()
+    required = ("name", "age", "gender", "state", "occupation", "monthly_income", "email", "password")
+    if not isinstance(data, dict) or any(data.get(key) in (None, "") for key in required):
+        return jsonify({"error": "Profile, email and password are required."}), 400
+    email = str(data["email"]).strip().lower()
+    password = str(data["password"])
+    if "@" not in email or len(email) > 254:
+        return jsonify({"error": "Enter a valid email address."}), 400
+    if len(password) < 12 or len(password) > 1024:
+        return jsonify({"error": "Password must contain between 12 and 1024 characters."}), 400
+    if CitizenCredential.query.filter_by(email=email).first():
+        return jsonify({"error": "An account with this email already exists."}), 409
+    try:
+        user = User(name=str(data["name"]).strip(), age=int(data["age"]), gender=str(data["gender"]),
+                    state=str(data["state"]), occupation=str(data["occupation"]), monthly_income=float(data["monthly_income"]))
+        if (not user.name or len(user.name) > 100 or user.age < 1 or user.age > 125 or
+                len(user.gender) > 10 or len(user.state) > 50 or len(user.occupation) > 50 or
+                user.monthly_income < 0):
+            raise ValueError("Invalid profile")
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "Profile values are invalid."}), 400
+    db.session.add(user)
+    db.session.flush()
+    db.session.add(CitizenCredential(user_id=user.id, email=email, password_hash=generate_password_hash(password, method="scrypt")))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "An account with this email already exists."}), 409
+    token = issue_citizen_session(user)
+    return jsonify({"status": "success", "profile": profile_from_user(user), "access_token": token, "expires_in": 43200}), 201
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def login_citizen():
+    if not citizen_schema_ready():
+        return jsonify({"error": "Citizen identity schema is unavailable. Apply backend/migrations/001_member2_citizen_progress.up.sql."}), 503
+    data = get_json()
+    email = str((data or {}).get("email", "")).strip().lower()
+    credential = CitizenCredential.query.filter_by(email=email).first()
+    if not credential or not check_password_hash(credential.password_hash, str((data or {}).get("password", ""))):
+        return jsonify({"error": "Email or password is incorrect."}), 401
+    user = db.session.get(User, credential.user_id)
+    token = issue_citizen_session(user)
+    return jsonify({"profile": profile_from_user(user), "access_token": token, "expires_in": 43200}), 200
+
+
+@app.route("/api/auth/me", methods=["GET"])
+@require_citizen
+def current_citizen():
+    return jsonify({"profile": profile_from_user(g.citizen)}), 200
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+@require_citizen
+def logout_citizen():
+    raw_token = request.headers.get("Authorization", "")[7:].strip()
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    session = CitizenSession.query.filter_by(token_hash=token_hash, user_id=g.citizen.id, revoked_at=None).first()
+    if session:
+        session.revoked_at = datetime.utcnow()
+        db.session.commit()
+    return jsonify({"status": "signed_out"}), 200
 
 @app.route("/api/benchmark/load", methods=["POST"])
 def load_benchmark():
@@ -594,7 +826,10 @@ def benchmark_evaluate():
     return jsonify({"metrics": metrics, "samples": samples})
 
 @app.route("/api/users/<int:user_id>", methods=["GET"])
+@require_citizen
 def get_user(user_id):
+    if int(user_id) != g.citizen.id:
+        return jsonify({"error": "User not found."}), 404
     user = User.query.get(user_id)
     if not user:
         return jsonify({"error": "User not found"}), 404
@@ -632,13 +867,14 @@ def health():
 
 
 @app.route("/api/evidence/workflows", methods=["POST"])
+@require_citizen
 def create_evidence_workflow():
     initialize_agents()
     ensure_m1_tables()
     payload = get_json()
     if not isinstance(payload, dict):
         return jsonify({"error": "A JSON object is required."}), 400
-    user_id = payload.get("user_id")
+    user_id = g.citizen.id
     scheme_ids = payload.get("scheme_ids")
     if not isinstance(user_id, int) or user_id <= 0:
         return jsonify({"error": "user_id must be a positive integer."}), 400
@@ -720,11 +956,10 @@ def create_evidence_workflow():
 
 
 @app.route("/api/evidence/workflows/<workflow_id>", methods=["GET"])
+@require_citizen
 def get_evidence_workflow(workflow_id):
     ensure_m1_tables()
-    user_id = request.args.get("user_id", type=int)
-    if not user_id or user_id <= 0:
-        return jsonify({"error": "user_id query parameter is required."}), 400
+    user_id = g.citizen.id
     row = get_owned_workflow(workflow_id, user_id)
     if not row:
         return jsonify({"error": "Workflow not found for this user."}), 404
@@ -738,8 +973,11 @@ def get_evidence_workflow(workflow_id):
 
 
 @app.route("/api/users/<int:user_id>/evidence-workflows", methods=["GET"])
+@require_citizen
 def list_user_evidence_workflows(user_id):
     ensure_m1_tables()
+    if int(user_id) != g.citizen.id:
+        return jsonify({"error": "User not found."}), 404
     if not db.session.get(User, user_id):
         return jsonify({"error": "User not found."}), 404
     rows = EvidenceWorkflow.query.filter_by(user_id=user_id).order_by(EvidenceWorkflow.created_at.desc()).limit(100).all()
@@ -754,10 +992,8 @@ def process_workflow_response(workflow_id, payload, expected_action):
     ensure_m1_tables()
     if not isinstance(payload, dict):
         return jsonify({"error": "A JSON object is required."}), 400
-    user_id = payload.get("user_id")
+    user_id = g.citizen.id
     responses = payload.get("responses")
-    if not isinstance(user_id, int) or user_id <= 0:
-        return jsonify({"error": "user_id must be a positive integer."}), 400
     if not isinstance(responses, dict) or not responses:
         return jsonify({"error": "responses must be a non-empty object."}), 400
     allowed = {"income", "monthly_income", "age", "dob", "date_of_birth", "state"}
@@ -784,6 +1020,7 @@ def process_workflow_response(workflow_id, payload, expected_action):
 
 
 @app.route("/api/evidence/workflows/<workflow_id>/clarifications", methods=["POST"])
+@require_citizen
 def submit_evidence_clarification(workflow_id):
     initialize_agents()
     # Accept a corrected value for any clarification request. The controller
@@ -793,19 +1030,21 @@ def submit_evidence_clarification(workflow_id):
 
 
 @app.route("/api/evidence/workflows/<workflow_id>/missing-information", methods=["POST"])
+@require_citizen
 def submit_missing_information(workflow_id):
     initialize_agents()
     return process_workflow_response(workflow_id, get_json(), "request_missing_information")
 
 
 @app.route("/api/evidence/workflows/<workflow_id>/reevaluate", methods=["POST"])
+@require_citizen
 def reevaluate_evidence_workflow(workflow_id):
     initialize_agents()
     ensure_m1_tables()
     payload = get_json()
-    if not isinstance(payload, dict) or not isinstance(payload.get("user_id"), int):
-        return jsonify({"error": "user_id is required."}), 400
-    row = get_owned_workflow(workflow_id, payload["user_id"])
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON object is required."}), 400
+    row = get_owned_workflow(workflow_id, g.citizen.id)
     if not row:
         return jsonify({"error": "Workflow not found for this user."}), 404
     snapshot = restore_workflow(row)
@@ -822,12 +1061,13 @@ def reevaluate_evidence_workflow(workflow_id):
         return jsonify({"error": str(e)}), 503
     persist_workflow_state(row, workflow_id)
     for event in workflow_controller.export_state(workflow_id).get("evidence_history", [])[-1:]:
-        append_evidence_event(workflow_id, payload["user_id"], event)
+        append_evidence_event(workflow_id, g.citizen.id, event)
     db.session.commit()
     return jsonify({"workflow": json_safe(snapshot)}), 200
 
 
 @app.route("/api/save-profile", methods=["POST"])
+@require_citizen
 def save_profile():
     # Saving a profile only needs PostgreSQL. Agent/vector initialization is
     # deliberately skipped here: on a cold start it takes ~20s and, when the
@@ -836,24 +1076,30 @@ def save_profile():
     if not data:
         return jsonify({"error": "Invalid JSON"}), 400
 
-    # Save to database
-    user = User(
-        name=data["name"],
-        age=data["age"],
-        gender=data["gender"],
-        state=data["state"],
-        occupation=data["occupation"],
-        monthly_income=data["monthly_income"]
-    )
-
-    db.session.add(user)
+    user = g.citizen
+    required = ("name", "age", "gender", "state", "occupation", "monthly_income")
+    if any(data.get(key) in (None, "") for key in required):
+        return jsonify({"error": "All profile fields are required."}), 400
+    try:
+        age = int(data["age"])
+        income = float(data["monthly_income"])
+        name, gender, state, occupation = (str(data[key]).strip() for key in ("name", "gender", "state", "occupation"))
+        if (not name or len(name) > 100 or age < 1 or age > 125 or income < 0 or
+                len(gender) > 10 or len(state) > 50 or len(occupation) > 50 or
+                not all((gender, state, occupation))):
+            raise ValueError("Invalid profile")
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "Profile values are invalid."}), 400
+    user.name, user.age, user.gender, user.state = name, age, gender, state
+    user.occupation, user.monthly_income = occupation, income
     db.session.commit()
 
-    return jsonify({"status": "success", "profile": data, "user_id": user.id})
+    return jsonify({"status": "success", "profile": profile_from_user(user), "user_id": user.id})
 
 
 # -------------------- SEARCH SCHEMES --------------------
 @app.route("/api/search-schemes", methods=["POST"])
+@require_citizen
 def search_schemes():
     initialize_agents()
     data = get_json()
@@ -866,10 +1112,22 @@ def search_schemes():
         return jsonify({"error": "Invalid JSON"}), 400
 
     query = data.get("query")
-    user_profile = data.get("userProfile", {})
+    user_profile = profile_from_user(g.citizen)
 
     if not query:
         return jsonify({"error": "Query required"}), 400
+
+    def citizen_progress(scheme_id):
+        version = ApplicationPathwayVersion.query.filter_by(
+            user_id=g.citizen.id, scheme_id=str(scheme_id)
+        ).order_by(ApplicationPathwayVersion.created_at.desc()).first()
+        if not version or not version.steps_json:
+            return None
+        rows = ApplicationStepProgress.query.filter_by(
+            user_id=g.citizen.id, scheme_id=str(scheme_id), pathway_version_id=version.id
+        ).all()
+        completed = {row.step_id for row in rows if row.status == "completed"}
+        return {"version": version.version, "steps": version.steps_json, "completed": completed}
 
     # 🔹 TRACE: request accepted
     system_trace.append({
@@ -950,13 +1208,39 @@ def search_schemes():
             components["document_trust"] = {
                 "score": None,
                 "status": "unavailable",
-                "provenance": "No independent scheme-level document-trust score exists",
+                "provenance": "No uploaded document trust score is available for this citizen and scheme",
             }
+            trust_rows = CitizenDocumentRecord.query.filter_by(user_id=g.citizen.id, scheme_id=sid).all()
+            trust_scores = [row.trust_json.get("score") for row in trust_rows
+                            if isinstance(row.trust_json, dict) and isinstance(row.trust_json.get("score"), (int, float))]
+            if trust_scores:
+                components["document_trust"] = {
+                    "score": round(sum(trust_scores) / len(trust_scores), 4), "status": "measured_heuristic",
+                    "provenance": f"Mean of {len(trust_scores)} saved per-upload processing-trust scores; authenticity is unverified",
+                }
             components["completion_readiness"] = {
                 "score": None,
                 "status": "unavailable",
-                "provenance": "No authenticated citizen-scoped application-step progress contract is available",
+                "provenance": "No versioned pathway progress has been recorded for this citizen and scheme",
             }
+            progress = citizen_progress(sid)
+            if progress and progress["steps"]:
+                completion = len(progress["completed"]) / len(progress["steps"])
+                components["completion_readiness"] = {
+                    "score": round(completion, 4), "status": "measured",
+                    "provenance": f"Completed steps in pathway version {progress['version']} / total steps",
+                }
+                version_row = ApplicationPathwayVersion.query.filter_by(
+                    user_id=g.citizen.id, scheme_id=sid, version=progress["version"]
+                ).first()
+                saved_rows = {row.step_id: row.status for row in ApplicationStepProgress.query.filter_by(
+                    user_id=g.citizen.id, scheme_id=sid, pathway_version_id=version_row.id
+                ).all()} if version_row else {}
+                s["application_progress"] = {
+                    "version": progress["version"], "completed_steps": len(progress["completed"]),
+                    "total_steps": len(progress["steps"]),
+                    "steps": [{**step, "status": saved_rows.get(step["step_id"], "not_started")} for step in progress["steps"]],
+                }
             s["component_scores"] = components
             s["unattributed_ranking_adjustments"] = retrieval_row.get("unattributed_ranking_adjustments", {})
 
@@ -1002,14 +1286,46 @@ def search_schemes():
     print("\n📊 SYSTEM SNAPSHOT")
     print(json.dumps(system_snapshot, indent=2))
 
+    eligible_enriched = enrich(eligible)
+    completion_ranking = []
+    recommendations = []
+    for item in eligible_enriched:
+        readiness = item["component_scores"]["completion_readiness"]["score"]
+        progress = item.get("application_progress")
+        if not progress or readiness is None:
+            continue
+        suitability = max(0.0, min(1.0, float(item.get("similarity_score") or 0.0) / 2.4))
+        combined = 0.7 * suitability + 0.3 * readiness
+        total = progress.get("total_steps", 0) if progress else None
+        completed = progress.get("completed_steps", 0) if progress else None
+        completion_ranking.append({
+            "scheme_id": str(item.get("scheme_id") or item.get("_id")),
+            "normalized_suitability": round(suitability, 4),
+            "readiness_score": readiness,
+            "extended_score": round(combined, 4),
+            "burden": {"remaining_steps": total - completed if total is not None else None,
+                       "estimated_effort": "unknown"},
+            "application_progress": progress,
+            "score_explanation": "Uses the existing 0.7 suitability / 0.3 readiness blend when saved progress exists; otherwise falls back to suitability.",
+        })
+        if progress:
+            pending = next((step for step in progress["steps"] if step["status"] != "completed"), None)
+            if pending:
+                recommendations.append({"scheme_id": str(item.get("scheme_id") or item.get("_id")),
+                                        "description": pending["label"], "action_type": "complete_application_step",
+                                        "step_id": pending["step_id"], "version": progress["version"]})
+    completion_ranking.sort(key=lambda item: (-item["extended_score"], -item["normalized_suitability"], item["scheme_id"]))
+
     return jsonify(serialize({
         "interaction_id": interaction_id,
         "top_schemes": enrich(retrieved),
-        "eligible_schemes": enrich(eligible),
+        "eligible_schemes": eligible_enriched,
         "rejected_schemes": enrich(rejected),
-        "completion_ranking": [],
-        "readiness_recommendations": [],
-        "completion_ranking_status": "blocked_missing_authenticated_progress_contract",
+        "completion_ranking": completion_ranking,
+        "readiness_recommendations": recommendations,
+        "completion_ranking_status": "available_for_schemes_with_saved_pathways" if any(
+            item["readiness_score"] is not None for item in completion_ranking
+        ) else "awaiting_saved_pathways",
         "_system": system_snapshot
     }))
 
@@ -1050,6 +1366,7 @@ def get_required_documents():
 
 # -------------------- DOCUMENT VALIDATION --------------------
 @app.route("/api/validate-document", methods=["POST"])
+@require_citizen
 def validate_document():
     initialize_agents()
 
@@ -1060,9 +1377,8 @@ def validate_document():
     file = request.files["file"]
     scheme_id = request.form.get("scheme_id")
     document_type = request.form.get("document_type")
-    requested_citizen_id = request.form.get("citizen_id")
     workflow_id = request.form.get("workflow_id")
-    workflow_user_id = request.form.get("user_id", type=int)
+    workflow_user_id = g.citizen.id if workflow_id else None
     try:
         user_profile = json.loads(request.form.get("user_profile", "{}"))
         if not isinstance(user_profile, dict):
@@ -1088,10 +1404,7 @@ def validate_document():
         workflow_history_count = len(workflow_controller.export_state(workflow_id).get("evidence_history", []))
         user_profile = workflow_snapshot.get("current_profile", {})
 
-    # A workflow's database owner is preferred after its existing owner check.
-    # A legacy client ID is used only as an in-memory namespace, not as
-    # authentication or authorization, and is never used as readiness input.
-    document_owner_id = str(workflow_user_id) if workflow_row else requested_citizen_id
+    document_owner_id = str(g.citizen.id)
 
     if not file or file.filename == "":
         return jsonify({"error": "Invalid file"}), 400
@@ -1120,24 +1433,26 @@ def validate_document():
     print(f"  File: {file.filename}")
 
     # ===== STEP 2: SAVE FILE =====
-    filename = secure_filename(file.filename)
+    filename = f"{secrets.token_hex(20)}{Path(file.filename).suffix.lower()}"
     timestamp = int(time.time())
-    filename = f"{timestamp}_{filename}"
     path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
 
     try:
         file.save(path)
         if not os.path.exists(path):
             return jsonify({"error": "Failed to save file"}), 500
-        print(f"  ✅ File saved: {path}")
-    except Exception as e:
-        return jsonify({"error": f"File save failed: {str(e)}"}), 500
+        os.chmod(path, 0o600)
+        print(f"  ✅ File saved under private storage key: {filename}")
+    except Exception:
+        app.logger.warning("Document storage failed for citizen %s", g.citizen.id)
+        return jsonify({"error": "File save failed."}), 500
 
     # ===== STEP 3: INITIALIZE SCHEME RULES IN AGENT =====
     try:
         if scheme_id not in doc_agent.doc_rules:
             print(f"  ℹ️  Initializing doc_rules for {scheme_id}...")
             required_docs = doc_agent.get_required_documents(scheme_id, "")
+        hydrate_document_agent_documents(scheme_id, g.citizen.id)
     except Exception as e:
         print(f"  ⚠️  Warning initializing doc_rules: {str(e)}")
 
@@ -1157,7 +1472,8 @@ def validate_document():
             os.remove(path)
         except:
             pass
-        return jsonify({"error": f"Validation failed: {str(e)}"}), 500
+        app.logger.exception("Document validation failed for citizen %s, scheme %s", g.citizen.id, scheme_id)
+        return jsonify({"error": "Document validation failed."}), 500
 
     # Keep OCR/document-type validation independent from attribute extraction.
     # Older agent results (or a valid certificate with no supported labels) can
@@ -1173,13 +1489,28 @@ def validate_document():
         result["extracted_evidence"] = evidence
         result["reconciliation"] = reconcile_profile_evidence(user_profile, evidence)
 
+    def remove_private_paths(value):
+        if isinstance(value, dict):
+            clean = {key: remove_private_paths(item) for key, item in value.items() if key != "file_path"}
+            source = clean.get("source")
+            if isinstance(source, dict) and source.get("kind") in {"document_ocr", "document_upload"}:
+                source.setdefault("storage_key", filename)
+            return clean
+        if isinstance(value, list):
+            return [remove_private_paths(item) for item in value]
+        return value
+
+    evidence = remove_private_paths(evidence)
+    result["extracted_evidence"] = evidence
+    result["reconciliation"] = remove_private_paths(result.get("reconciliation", {}))
+
     workflow_snapshot = None
     if workflow_row:
         document_event = {
             "kind": "document_observation",
             "scheme_id": str(scheme_id),
             "document_type": document_type,
-            "source": {"kind": "document_upload", "file_path": path, "filename": filename},
+            "source": {"kind": "document_upload", "storage_key": filename},
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "confidence": result.get("confidence", 0.0),
             "ocr_text": result.get("ocr_text_full", result.get("ocr_text", "")),
@@ -1236,12 +1567,20 @@ def validate_document():
     extracted_keywords = result.get("extracted_keywords", [])
     file_size = os.path.getsize(path) if os.path.exists(path) else 0
     file_type = os.path.splitext(path)[1].lower()
+    document_trust = score_document_trust(
+        validation_status=result.get("status"),
+        validation_confidence=result.get("confidence"),
+        source_kind="document_upload",
+        source_timestamp=str(timestamp),
+        source_reference_present=bool(path and os.path.isfile(path)),
+        extracted_evidence=result.get("extracted_evidence"),
+        reconciliation=result.get("reconciliation"),
+    )
 
     # ===== STEP 7: RETURN ENHANCED RESPONSE =====
     response = {
         "status": "valid" if result.get("status") == "PASS" else "invalid",
         "reason": result.get("reason", "Document validation complete"),
-        "file_path": path,
         "file_type": file_type,
         "file_size": file_size,
         "document_type": document_type,
@@ -1255,6 +1594,7 @@ def validate_document():
         "extracted_evidence": result.get("extracted_evidence", []),
         "reconciliation": result.get("reconciliation", {}),
         "decision_relevance": decision_relevance,
+        "document_trust": document_trust,
         "workflow": json_safe(workflow_snapshot) if workflow_snapshot else None,
         "matching_keywords": result.get("matched_keywords", []),
         "fuzzy_match_threshold": 0.75,
@@ -1266,12 +1606,26 @@ def validate_document():
         }
     }
 
+    # Store only a private storage key and derived validation metadata. The raw
+    # file remains in the configured private uploads directory.
+    trust_payload = response.get("document_trust") or {}
+    db.session.add(CitizenDocumentRecord(
+        user_id=g.citizen.id, scheme_id=str(scheme_id), document_type=str(document_type),
+        storage_key=filename, validation_status=str(result.get("status", "unknown")),
+        validation_json={"confidence": result.get("confidence"), "reason": result.get("reason"),
+                         "extracted_evidence": json_safe(evidence),
+                         "reconciliation": json_safe(result.get("reconciliation", {}))},
+        trust_json=json_safe(trust_payload),
+    ))
+    db.session.commit()
+
     print(f"\n✅ RESPONSE: {response}\n")
     return jsonify(response)
 
 
 # -------------------- PATHWAY GENERATION --------------------
 @app.route("/api/generate-guidance", methods=["POST"])
+@require_citizen
 def generate_pathway():
     initialize_agents()
     data = request.get_json(silent=True)
@@ -1290,9 +1644,62 @@ def generate_pathway():
     if not eligibility_output and not document_status:
         return jsonify({"error": "eligibility_output and document_status required"}), 400
 
+    scheme_id = str(eligibility_output.get("scheme_id") or "").strip()
+    if not scheme_id:
+        return jsonify({"error": "scheme_id is required to save application progress."}), 400
+    try:
+        source_scheme = schemes_collection.find_one({"_id": ObjectId(scheme_id)})
+    except Exception:
+        source_scheme = None
+    if not source_scheme and schemes_collection:
+        source_scheme = schemes_collection.find_one({"_id": scheme_id})
+    if not source_scheme:
+        return jsonify({"error": "Scheme not found."}), 404
+    source_scheme = dict(source_scheme)
+    # Use the canonical scheme record and this authenticated citizen's saved
+    # upload validations; caller-supplied scheme/document descriptions cannot
+    # create readiness evidence.
+    eligibility_output = {**eligibility_output, "scheme_id": scheme_id,
+                          "scheme_name": source_scheme.get("scheme_name", ""),
+                          "scheme_details": {key: source_scheme.get(key, "") for key in
+                                             ("description", "benefits_text", "application_url")}}
+    requirements = doc_agent.get_required_documents(
+        scheme_id, source_scheme.get("documents_required_text", "")
+    )
+    saved_documents = CitizenDocumentRecord.query.filter_by(
+        user_id=g.citizen.id, scheme_id=scheme_id
+    ).order_by(CitizenDocumentRecord.created_at.asc()).all()
+    latest_by_type = {row.document_type: row for row in saved_documents}
+    validation_matrix = {}
+    for doc_type, rule in requirements.items():
+        saved = latest_by_type.get(str(doc_type))
+        status = saved.validation_status if saved else "FAIL"
+        validation_matrix[str(doc_type)] = {
+            **rule,
+            "status": status,
+            "description": rule.get("description", str(doc_type)),
+            "extracted_evidence": ((saved.validation_json or {}).get("extracted_evidence", []) if saved else []),
+            "reconciliation": ((saved.validation_json or {}).get("reconciliation", {}) if saved else {}),
+        }
+    has_missing_mandatory = any(
+        item.get("mandatory", True) and item.get("status") != "PASS"
+        for item in validation_matrix.values()
+    )
+    document_status = {
+        "final_document_status": "INCOMPLETE" if has_missing_mandatory else "COMPLETE",
+        "document_validation_matrix": validation_matrix,
+    }
+
     cache_key = guidance_cache_key(eligibility_output, document_status)
+    cache_key = hashlib.sha256(f"{g.citizen.id}:{cache_key}".encode("utf-8")).hexdigest()
     cached = read_guidance_cache(cache_key)
     if cached is not None:
+        scheme_id = str(eligibility_output.get("scheme_id") or "")
+        version_row = ApplicationPathwayVersion.query.filter_by(
+            user_id=g.citizen.id, scheme_id=scheme_id
+        ).order_by(ApplicationPathwayVersion.created_at.desc()).first()
+        if version_row:
+            cached["application_progress"] = serialize_progress(version_row)
         print(
             "[GUIDANCE] cache hit "
             f"scheme={eligibility_output.get('scheme_id') or eligibility_output.get('scheme_name')}"
@@ -1302,6 +1709,29 @@ def generate_pathway():
     started = time.perf_counter()
     try:
         pathway = pathway_agent.generate_pathway(eligibility_output, document_status)
+        step_specs = []
+        for phase in ("pre_application", "missing_documents", "application_steps", "post_application"):
+            entries = pathway.get(phase, [])
+            if isinstance(entries, list):
+                for entry in entries:
+                    label = str(entry).strip()
+                    if label:
+                        step_specs.append({"phase": phase, "label": label})
+        canonical = json.dumps(step_specs, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        version = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:32]
+        version_row = ApplicationPathwayVersion.query.filter_by(
+            user_id=g.citizen.id, scheme_id=scheme_id, version=version
+        ).first()
+        if not version_row:
+            steps = []
+            for spec in step_specs:
+                step_id = hashlib.sha256(f"{spec['phase']}\0{len(steps)}\0{spec['label']}".encode("utf-8")).hexdigest()[:20]
+                steps.append({**spec, "step_id": step_id})
+            version_row = ApplicationPathwayVersion(
+                user_id=g.citizen.id, scheme_id=scheme_id, version=version, steps_json=steps
+            )
+            db.session.add(version_row)
+            db.session.commit()
         scheme_details = eligibility_output.get("scheme_details", {}) if isinstance(eligibility_output, dict) else {}
         scheme_payload = {
             "scheme_name": eligibility_output.get("scheme_name", "") if isinstance(eligibility_output, dict) else "",
@@ -1310,7 +1740,8 @@ def generate_pathway():
             "application_url": scheme_details.get("application_url", "") if isinstance(scheme_details, dict) else "",
         }
 
-        payload = {"pathway": pathway, "scheme": scheme_payload}
+        payload = {"pathway": pathway, "scheme": scheme_payload,
+                   "application_progress": serialize_progress(version_row)}
         write_guidance_cache(cache_key, payload)
         elapsed = round(time.perf_counter() - started, 2)
         print(
@@ -1322,6 +1753,73 @@ def generate_pathway():
     except Exception as e:
         print(f"[GENERATE_GUIDANCE_ERROR] {e}")
         return jsonify({"success": False, "error": str(e)}), 500
+
+
+def serialize_progress(version_row):
+    rows = {row.step_id: row for row in ApplicationStepProgress.query.filter_by(
+        pathway_version_id=version_row.id, user_id=g.citizen.id
+    ).all()}
+    steps = [{**step, "status": rows[step["step_id"]].status if step["step_id"] in rows else "not_started"}
+             for step in version_row.steps_json]
+    completed_count = sum(step["status"] == "completed" for step in steps)
+    return {
+        "scheme_id": version_row.scheme_id,
+        "version": version_row.version,
+        "steps": steps,
+        "completed_steps": completed_count,
+        "total_steps": len(steps),
+        "updated_at": version_row.created_at.isoformat() if version_row.created_at else None,
+    }
+
+
+@app.route("/api/schemes/<scheme_id>/application-progress", methods=["GET"])
+@require_citizen
+def get_application_progress(scheme_id):
+    version = ApplicationPathwayVersion.query.filter_by(
+        user_id=g.citizen.id, scheme_id=str(scheme_id)
+    ).order_by(ApplicationPathwayVersion.created_at.desc()).first()
+    if not version:
+        return jsonify({"error": "No saved pathway exists for this scheme."}), 404
+    return jsonify({"progress": serialize_progress(version)}), 200
+
+
+@app.route("/api/schemes/<scheme_id>/application-progress/<step_id>", methods=["PUT"])
+@require_citizen
+def update_application_progress(scheme_id, step_id):
+    data = get_json()
+    status = (data or {}).get("status")
+    allowed = {"not_started", "in_progress", "completed", "blocked"}
+    if status not in allowed:
+        return jsonify({"error": "status must be not_started, in_progress, completed or blocked."}), 400
+    version_id = (data or {}).get("version")
+    version = ApplicationPathwayVersion.query.filter_by(
+        user_id=g.citizen.id, scheme_id=str(scheme_id), version=version_id
+    ).first() if isinstance(version_id, str) else None
+    if not version or not any(step.get("step_id") == step_id for step in version.steps_json):
+        return jsonify({"error": "Pathway step not found for this citizen."}), 404
+    row = ApplicationStepProgress.query.filter_by(
+        pathway_version_id=version.id, user_id=g.citizen.id, scheme_id=str(scheme_id), step_id=step_id
+    ).first()
+    if not row:
+        row = ApplicationStepProgress(pathway_version_id=version.id, user_id=g.citizen.id,
+                                      scheme_id=str(scheme_id), step_id=step_id, status=status)
+        db.session.add(row)
+    row.status = status
+    row.completed_at = datetime.utcnow() if status == "completed" else None
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        row = ApplicationStepProgress.query.filter_by(
+            pathway_version_id=version.id, user_id=g.citizen.id,
+            scheme_id=str(scheme_id), step_id=step_id,
+        ).first()
+        if not row:
+            return jsonify({"error": "Application progress could not be saved."}), 409
+        row.status = status
+        row.completed_at = datetime.utcnow() if status == "completed" else None
+        db.session.commit()
+    return jsonify({"progress": serialize_progress(version)}), 200
 
 
 # -------------------- RUN --------------------

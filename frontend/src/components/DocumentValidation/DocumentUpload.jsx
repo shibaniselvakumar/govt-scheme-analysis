@@ -21,7 +21,6 @@ import {
   X,
 } from 'lucide-react'
 import { useDropzone } from 'react-dropzone'
-import axios from 'axios'
 import api from '../../utils/api'
 import { useApp } from '../../context/AppContext'
 import Button from '../ui/Button'
@@ -160,15 +159,27 @@ export default function DocumentUpload() {
       setDocsLoading(true)
       try {
         const ids = schemeIdsKey.split('|')
-        const responses = await Promise.all(
-          ids.map((id) => axios.post('/api/get-required-documents', { scheme_id: id })),
-        )
+        const [responses, savedResponses] = await Promise.all([
+          ids.map((id) => api.post('/api/get-required-documents', { scheme_id: id })),
+          ids.map((id) => api.get(`/api/schemes/${encodeURIComponent(id)}/documents`)),
+        ])
         if (cancelled) return
         const next = {}
+        const saved = {}
         ids.forEach((id, index) => {
           next[id] = responses[index].data?.required_documents || {}
+          for (const document of savedResponses[index].data?.documents || []) {
+            saved[documentKey(id, document.document_type)] = {
+              status: document.validation_status === 'PASS' ? 'valid' : 'invalid',
+              reason: 'Previously uploaded document',
+              document_trust: document.trust,
+              extracted_evidence: [],
+              persisted: true,
+            }
+          }
         })
         setRequiredDocs(next)
+        setValidationStatus((current) => ({ ...saved, ...current }))
       } catch (error) {
         if (!cancelled) {
           setWorkflowError(
@@ -320,7 +331,9 @@ export default function DocumentUpload() {
       formData.append('user_id', String(userProfile.user_id))
       formData.append('user_profile', JSON.stringify(userProfile || {}))
 
-      const response = await axios.post('/api/validate-document', formData)
+      const response = await api.post('/api/validate-document', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
       const payload = response.data || {}
 
       setUploadedFiles((current) => ({ ...current, [key]: file }))
@@ -340,6 +353,7 @@ export default function DocumentUpload() {
           extracted_evidence: payload.extracted_evidence || [],
           reconciliation: payload.reconciliation || {},
           decision_relevance: payload.decision_relevance || {},
+          document_trust: payload.document_trust || null,
         },
       }))
 
@@ -618,7 +632,7 @@ export default function DocumentUpload() {
           }
 
           try {
-            const response = await axios.post(
+            const response = await api.post(
               '/api/generate-guidance',
               {
                 eligibility_output: enrichedEligibilityOutput,
@@ -641,6 +655,7 @@ export default function DocumentUpload() {
                 state: schemeInfo.state || scheme.state || '',
                 application_url: schemeInfo.application_url || scheme.application_url || '',
                 guidance: pathway,
+                application_progress: response.data.application_progress || null,
                 missing_documents: pathway.missing_documents || [],
                 _system: response.data._system || {},
               }
@@ -1383,6 +1398,29 @@ function DocumentsWorkspace({
 
                       {validation && (
                         <div className="mt-3 space-y-3 border-t border-ink-100 pt-3">
+                          {validation.document_trust && (
+                            <div className="rounded-lg border border-sky-100 bg-sky-50/70 px-3 py-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[11.5px] font-semibold text-sky-900">Document evidence quality</p>
+                                <Badge tone={validation.document_trust.status === 'measured_heuristic' ? 'info' : 'neutral'}>
+                                  {typeof validation.document_trust.score === 'number'
+                                    ? `${Math.round(validation.document_trust.score * 100)}% · heuristic`
+                                    : 'Unavailable'}
+                                </Badge>
+                              </div>
+                              <p className="mt-1 text-[10.5px] leading-relaxed text-sky-800">
+                                This score summarizes available processing evidence. OCR/recognition confidence is shown separately and does not prove document authenticity.
+                              </p>
+                              <p className="mt-1 text-[10.5px] text-sky-800">
+                                Authenticity: {validation.document_trust.authenticity_verified ? 'verified' : 'not verified'}
+                                {typeof validation.document_trust.ocr_confidence === 'number' &&
+                                  ` · Recognition confidence: ${Math.round(validation.document_trust.ocr_confidence * 100)}%`}
+                              </p>
+                            </div>
+                          )}
+                          {validation.persisted && (
+                            <p className="text-[10.5px] text-ink-500">Saved securely to your account. Upload a newer copy here if needed.</p>
+                          )}
                           {validation.status === 'valid' ? (
                             (validation.extracted_evidence || []).length > 0 ? (
                               <div>

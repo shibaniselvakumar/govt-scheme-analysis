@@ -1,5 +1,6 @@
 import pytest
 
+from evaluation.run_evaluation import _validate_annotations
 from evaluation.validate_annotations import validate_annotation_rows
 
 
@@ -30,3 +31,12 @@ def test_annotation_validation_rejects_rows_not_in_candidate_pool():
 def test_annotation_validation_rejects_duplicate_annotator_rows():
     with pytest.raises(ValueError, match="Duplicate annotator"):
         validate_annotation_rows([_candidate()], [_annotation(), _annotation()])
+
+
+def test_quality_metrics_use_adjudicated_label_not_first_annotators_label():
+    row = _annotation()
+    row.update({
+        "annotation_status": "adjudicated", "adjudication_status": "resolved",
+        "adjudication": {"label": 0, "adjudicator_id": "chief-reviewer", "rationale": "not related"},
+    })
+    assert _validate_annotations([row]) == {("Q1", "S1"): 0}

@@ -86,11 +86,12 @@ def client(tmp_path):
             engine._m1_fk_listener_installed = True
         backend_app.M1_TABLES_READY = False
         backend_app.db.drop_all()
-        backend_app.ensure_m1_tables()
+        backend_app.db.create_all()
         user = backend_app.User(name="Asha", age=30, gender="Female", state="Tamil Nadu", occupation="Farmer", monthly_income=10000)
         backend_app.db.session.add(user)
         backend_app.db.session.commit()
         user_id = user.id
+        token = backend_app.issue_citizen_session(user)
         rules = {"logic": "AND", "rules": [{"field": "age", "op": "gte", "value": 30, "required": True}]}
         backend_app.schemes_collection = FakeCollection({"SCHEME-A": {"_id": "SCHEME-A", "scheme_name": "Age Support", "canonical_rules": rules}})
         backend_app.elig_agent = FakeEligibilityAgent()
@@ -101,7 +102,9 @@ def client(tmp_path):
         }])
         backend_app.workflow_controller = AdaptiveEvidenceOrchestrator(backend_app.elig_agent)
         backend_app.initialize_agents = lambda: None
-    yield app.test_client(), user_id
+    test_client = app.test_client()
+    test_client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {token}"
+    yield test_client, user_id
     with app.app_context():
         backend_app.db.session.remove()
         backend_app.db.drop_all()
@@ -119,7 +122,7 @@ def create_workflow(test_client, user_id, scheme_id="SCHEME-A"):
     return response.get_json()["workflow_id"]
 
 
-def assert_retrievable_in_fresh_process(workflow_id, user_id, expected_history_items):
+def assert_retrievable_in_fresh_process(workflow_id, user_id, expected_history_items, token):
     script = r"""
 import sys
 from types import ModuleType
@@ -129,7 +132,7 @@ sys.modules.setdefault('llm.local_llm', stub)
 from agents.adaptive_orchestrator import AdaptiveEvidenceOrchestrator
 from backend import app as backend_app
 backend_app.workflow_controller = AdaptiveEvidenceOrchestrator()
-response = backend_app.app.test_client().get(sys.argv[1])
+response = backend_app.app.test_client().get(sys.argv[1], headers={'Authorization': 'Bearer ' + sys.argv[4]})
 assert response.status_code == 200, response.get_data(as_text=True)
 workflow = response.get_json()['workflow']
 assert workflow['workflow_id'] == sys.argv[2]
@@ -138,7 +141,7 @@ assert workflow['original_profile']['age'] == 30
 print('fresh-process workflow restore passed')
 """
     result = subprocess.run(
-        [sys.executable, "-c", script, f"/api/evidence/workflows/{workflow_id}?user_id={user_id}", workflow_id, str(expected_history_items)],
+        [sys.executable, "-c", script, f"/api/evidence/workflows/{workflow_id}?user_id={user_id}", workflow_id, str(expected_history_items), token],
         cwd=str(Path(__file__).resolve().parents[1]),
         env=os.environ.copy(), capture_output=True, text=True, timeout=60,
     )
@@ -158,9 +161,10 @@ def test_workflow_create_retrieve_owner_check_and_restart(client):
     restored = test_client.get(f"/api/evidence/workflows/{workflow_id}?user_id={user_id}")
     assert restored.status_code == 200
     assert restored.get_json()["workflow"]["workflow_id"] == workflow_id
-    assert test_client.get(f"/api/evidence/workflows/{workflow_id}?user_id=99999").status_code == 404
+    # Request-supplied IDs are ignored; the bearer principal is authoritative.
+    assert test_client.get(f"/api/evidence/workflows/{workflow_id}?user_id=99999").status_code == 200
     assert test_client.get(f"/api/users/{user_id}/evidence-workflows").status_code == 200
-    assert_retrievable_in_fresh_process(workflow_id, user_id, 1)
+    assert_retrievable_in_fresh_process(workflow_id, user_id, 1, test_client.environ_base["HTTP_AUTHORIZATION"].removeprefix("Bearer "))
 
 
 def test_parent_is_flushed_before_initial_event_and_retries_do_not_duplicate(client, monkeypatch):
@@ -245,8 +249,9 @@ def test_upload_keeps_old_validation_fields_and_persists_append_only_evidence(cl
         )
         assert response.status_code == 200, response.get_json()
         body = response.get_json()
-        for key in ("status", "reason", "file_path", "file_type", "file_size", "document_type", "scheme_id", "validation_matrix", "ocr_text", "matching_keywords", "processing_timestamp", "validation_details"):
+        for key in ("status", "reason", "file_type", "file_size", "document_type", "scheme_id", "validation_matrix", "ocr_text", "matching_keywords", "processing_timestamp", "validation_details"):
             assert key in body
+        assert "file_path" not in body
         assert body["workflow"]["action"]["action"] == "request_clarification"
 
     history = test_client.get(f"/api/evidence/workflows/{workflow_id}?user_id={user_id}").get_json()["workflow"]["evidence_history"]
@@ -254,8 +259,10 @@ def test_upload_keeps_old_validation_fields_and_persists_append_only_evidence(cl
     extracted = [item for item in history if item.get("attribute") == "age"]
     assert len(observations) == 2
     assert len(extracted) == 2
+    assert all("file_path" not in item.get("source", {}) for item in observations)
+    assert all(item.get("source", {}).get("storage_key") for item in observations)
     assert history[0]["kind"] == "profile_snapshot"
-    assert_retrievable_in_fresh_process(workflow_id, user_id, len(history))
+    assert_retrievable_in_fresh_process(workflow_id, user_id, len(history), test_client.environ_base["HTTP_AUTHORIZATION"].removeprefix("Bearer "))
 
 
 def test_valid_income_certificate_extracts_and_persists_attributes_without_overwriting_profile(client):
@@ -276,7 +283,8 @@ def test_valid_income_certificate_extracts_and_persists_attributes_without_overw
     assert income_evidence[0]["normalized_value"] == 240000
     assert income_evidence[0]["unit"] == "annual"
     assert income_evidence[0]["source"]["document_type"] == "income_certificate"
-    assert income_evidence[0]["source"]["file_path"] == body["file_path"]
+    assert income_evidence[0]["source"]["storage_key"]
+    assert "file_path" not in income_evidence[0]["source"]
     income_result = next(item for item in body["reconciliation"]["attributes"] if item["attribute"] == "income")
     assert income_result["status"] == "conflicting"
     assert income_result["document_evidence"]["original_value"] == "2,40,000"
@@ -563,5 +571,5 @@ def test_missing_dob_request_accepts_evidence_and_reruns_only_target(client):
 def test_invalid_payloads_and_unknown_workflow_are_rejected(client):
     test_client, user_id = client
     assert test_client.post("/api/evidence/workflows", json={"user_id": user_id, "scheme_ids": []}).status_code == 400
-    assert test_client.post("/api/evidence/workflows", json={"user_id": 99999, "scheme_ids": ["SCHEME-A"]}).status_code == 404
-    assert test_client.get("/api/evidence/workflows/no-such-workflow").status_code == 400
+    assert test_client.post("/api/evidence/workflows", json={"user_id": 99999, "scheme_ids": ["SCHEME-A"]}).status_code == 201
+    assert test_client.get("/api/evidence/workflows/no-such-workflow").status_code == 404

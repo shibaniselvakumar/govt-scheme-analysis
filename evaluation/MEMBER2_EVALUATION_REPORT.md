@@ -1,5 +1,26 @@
 # Member 2 evaluation report
 
+## Final completion and evaluation status (2026-12-14)
+
+Member 2 citizen identity and progress implementation has now been added:
+authenticated accounts, durable document metadata, immutable pathway versions,
+owner-scoped step updates, and a completion-readiness ranking based on actual
+saved step status. The API contract and migration instructions are in
+`API_CONTRACT.md`. The local PostgreSQL service did not respond, so the
+migration was not applied; MongoDB was also unavailable for live retrieval.
+
+Current validation: **120 passed, 2 opt-in live-database checks skipped**;
+frontend tests **3 passed** and production build passed; Python compilation,
+`git diff --check`, and both annotation validators passed. See
+`MEMBER2_IMPLEMENTATION_REPORT.md` for exact commands and dependency limits.
+
+No human labels or adjudications exist: all 500 candidate pairs remain pending,
+and `annotations.jsonl` is still empty. Accordingly, genuine Precision@K,
+NDCG@K, five-factor ablation and quality-based weight selection remain
+awaiting human judgments plus a reviewed five-factor weight vector and
+independent component measurements. These are not synthetic evaluation
+results.
+
 **Run date:** 2026-12-08
 **Commands:** `venv/bin/python -m evaluation.build_annotation_candidates`,
 `venv/bin/python -m evaluation.validate_annotation_candidates`,
@@ -246,3 +267,22 @@ or a reviewed weight vector. The suggested review judgments are not ground
 truth. From the repository root, start the backend with
 `cd backend && ../venv/bin/python app.py` and the frontend in a second terminal
 with `cd frontend && npm run dev` (frontend serves at `http://localhost:3000`).
+
+## Additional implementation (2026-12-14)
+
+Per-upload evidence-trust scoring is now returned by `/api/validate-document`
+and shown separately from recognition confidence. It is explicitly not an
+authenticity check. The reviewer CSV import/export workflow and progress and
+disagreement commands are documented in `README.md`; human imports remain
+separate from `annotations.jsonl`. Ranking latency/reproducibility helpers are
+implemented, and adjudicated relevance metrics use the adjudicator's label.
+
+Validation now stands at **115 passed, 2 skipped**; compileall, candidate and
+annotation validators passed; frontend tests passed **3/3** and the production
+build passed. The local read-only health
+request reported MongoDB unavailable, so no new live database retrieval or
+performance result was produced. Citizen-specific progress remains blocked on
+authenticated server identity and durable, versioned pathway progress; no
+database migration or fake authentication was introduced. See
+`MEMBER2_IMPLEMENTATION_REPORT.md` and
+`MEMBER2_FINAL_IMPLEMENTATION_PLAN.md`.

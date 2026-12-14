@@ -83,6 +83,9 @@ export default function ProfileCitizen() {
   const [serverError, setServerError] = useState('')
   const [demoLoading, setDemoLoading] = useState(false)
   const [notice, setNotice] = useState('')
+  const [accountMode, setAccountMode] = useState('register')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
 
   const update = (field, value) => {
     setFormData((current) => ({ ...current, [field]: value }))
@@ -113,7 +116,11 @@ export default function ProfileCitizen() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    if (!validate()) return
+    if (accountMode === 'register' && !validate()) return
+    if (!email.trim() || !password || (accountMode === 'register' && password.length < 12)) {
+      setServerError(accountMode === 'register' ? 'Enter an email and a password with at least 12 characters.' : 'Enter your email and password.')
+      return
+    }
     const profile = {
       ...formData,
       name: formData.name.trim(),
@@ -125,15 +132,22 @@ export default function ProfileCitizen() {
     try {
       // Bound the wait: if the backend or its database is down the request
       // should surface an error instead of leaving the button spinning.
-      const response = await api.post('/api/save-profile', profile, { timeout: 25000 })
-      if (response.data.status === 'success') {
-        const saved = { ...profile, user_id: response.data.user_id }
+      const hasToken = Boolean(sessionStorage.getItem('schemelens.auth-token.v1'))
+      const response = hasToken
+        ? await api.post('/api/save-profile', profile, { timeout: 25000 })
+        : accountMode === 'register'
+          ? await api.post('/api/auth/register', { ...profile, email, password }, { timeout: 25000 })
+          : await api.post('/api/auth/login', { email, password }, { timeout: 25000 })
+      if (response.data.access_token) sessionStorage.setItem('schemelens.auth-token.v1', response.data.access_token)
+      if (response.data.status === 'success' || response.data.access_token) {
+        const saved = { ...(response.data.profile || profile), user_id: response.data.profile?.user_id || response.data.user_id }
         setUserProfile(saved)
+        setPassword('')
         addActivity({
-          id: `profile-${response.data.user_id}`,
+          id: `profile-${saved.user_id}`,
           kind: 'profile',
           title: 'Eligibility profile saved',
-          detail: `${profile.name} · ${profile.state} · ${profile.occupation} · ₹${Number(profile.monthly_income).toLocaleString('en-IN')}/month`,
+          detail: `${saved.name} · ${saved.state} · ${saved.occupation} · ₹${Number(saved.monthly_income).toLocaleString('en-IN')}/month`,
           timestamp: new Date().toISOString(),
         })
         navigate('/relevant-schemes')
@@ -156,8 +170,8 @@ export default function ProfileCitizen() {
     setDemoLoading(true)
     setServerError('')
     try {
-      const response = await api.get('/api/users/1')
-      const user = response.data
+      const response = await api.get('/api/auth/me')
+      const user = response.data.profile
       setFormData({
         name: user.name || '',
         age: user.age ?? '',
@@ -266,9 +280,9 @@ export default function ProfileCitizen() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-5 py-4 sm:px-6">
                   <div>
                     <h2 className="text-[15px] font-semibold text-ink-900">Eligibility profile</h2>
-                    <p className="mt-0.5 text-[11.5px] text-ink-500">All fields are required for accurate matching.</p>
+                    <p className="mt-0.5 text-[11.5px] text-ink-500">Your account securely saves this eligibility profile.</p>
                   </div>
-                  <Button
+                  {sessionStorage.getItem('schemelens.auth-token.v1') && <Button
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -276,8 +290,25 @@ export default function ProfileCitizen() {
                     disabled={demoLoading}
                   >
                     {demoLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                    Load demo profile
-                  </Button>
+                    Load saved profile
+                  </Button>}
+                </div>
+
+                <div className="grid gap-4 border-b border-ink-100 bg-surface-tint/40 px-5 py-4 sm:grid-cols-2 sm:px-6">
+                  <label className="block text-[12px] font-medium text-ink-700" htmlFor="account-email">
+                    Email
+                    <input id="account-email" type="email" autoComplete="email" className="field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} required />
+                  </label>
+                  <label className="block text-[12px] font-medium text-ink-700" htmlFor="account-password">
+                    Password
+                    <input id="account-password" type="password" autoComplete={accountMode === 'register' ? 'new-password' : 'current-password'} className="field mt-1" value={password} onChange={(event) => setPassword(event.target.value)} minLength={accountMode === 'register' ? 12 : undefined} required />
+                    <span className="mt-1 block text-[10px] text-ink-400">{accountMode === 'register' ? 'At least 12 characters.' : 'Use your account password.'}</span>
+                  </label>
+                  {!sessionStorage.getItem('schemelens.auth-token.v1') && (
+                    <button type="button" className="text-left text-[11px] font-medium text-primary-700 underline sm:col-span-2" onClick={() => setAccountMode((mode) => mode === 'register' ? 'login' : 'register')}>
+                      {accountMode === 'register' ? 'Already have an account? Sign in.' : 'New to SchemeLens? Create an account.'}
+                    </button>
+                  )}
                 </div>
 
                 {notice && (

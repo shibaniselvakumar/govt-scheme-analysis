@@ -3,6 +3,38 @@
 Updated 2026-12-08. This file distinguishes work implemented in this pass
 from work blocked on missing evidence or other team inputs.
 
+## Superseding completion update (2026-12-14)
+
+The historic sections below describe status before the final completion pass.
+Current verified implementation state:
+
+- **Identity:** registration/login, Werkzeug `scrypt` password hashes,
+  hashed opaque bearer sessions with expiration/revocation, and auth context
+  enforcement on citizen-specific profile, search, workflow, upload,
+  guidance, document-list and progress APIs. IDs in request bodies/queries do
+  not select the principal.
+- **Persistence:** new citizen document records store private opaque storage
+  keys, scheme IDs, validation/extraction/reconciliation/trust metadata.
+  Pathway content is immutable and versioned; step progress is keyed by
+  authenticated user, scheme, version and stable step ID. Progress is not
+  carried to a new pathway version. PostgreSQL composite FK binds step rows to
+  the version owner and scheme.
+- **Readiness:** actual saved-step completion produces a readiness component,
+  a separate completion ranking using the existing 0.7/0.3 blend, remaining
+  step counts, and next-step recommendations. Existing retriever order and
+  eligibility hard gate are unchanged. Uploaded trust summaries are separate
+  per-citizen diagnostics; issuer authenticity remains unverified.
+- **Migration:** reversible SQL files were added. The migration is not
+  automatically applied or included in `ensure_m1_tables`; protected routes
+  return 503 until deployment applies the SQL. No citizen data was migrated.
+- **Remaining external inputs:** live PostgreSQL migration verification,
+  MongoDB-backed application workflow execution, reviewed five-factor weight
+  vector/independent factor inputs, and human annotation/adjudication. No
+  labels were fabricated and `annotations.jsonl` remains untouched.
+- **Upstream:** local `main` and cached `origin/main` are both `e1ece85`;
+  this run's direct GitHub lookup failed because DNS could not resolve
+  `github.com`.
+
 ## Five ranking factors
 
 | Factor | Current source and meaning | Status |
@@ -174,3 +206,35 @@ tests and 2 skipped; compileall and both annotation validators passed; the
 suggestion generator emitted 500 review-required suggestions; `npm run build`
 in `frontend/` passed. See `MEMBER2_EVALUATION_REPORT.md` for warnings and
 exact reproduction commands.
+
+## Additional independent work (2026-12-14)
+
+- Added per-upload evidence-trust scoring and UI explanation. It uses only
+  observed upload provenance, type validation/recognizer confidence,
+  structured extraction confidence and Member 1 reconciliation. The score is
+  a processing-quality heuristic, not authenticity; no issuer verifier exists.
+  Scheme-level trust remains unavailable because there is no authenticated,
+  durable citizen document aggregation.
+- Added a reviewer CSV workflow with export/import, separate review artifacts,
+  disagreement detection, and annotation/adjudication progress. It will not
+  write `annotations.jsonl`. All machine suggestions remain context only.
+- Added ranking latency/reproducibility utilities and corrected evaluation to
+  use adjudicated labels. Real performance measurements require running the
+  MongoDB-backed evaluation runner; synthetic tests are not reported as real
+  latency or ranking quality.
+- No migration was created/applied. The app has no authentication principal
+  or migration framework, so citizen-scoped progress APIs cannot be isolated
+  securely yet. The required model/API fields are in
+  `MEMBER2_FINAL_IMPLEMENTATION_PLAN.md`.
+- No human labels were created. Actual relevance metrics and real five-factor
+  ablation remain pending human adjudication, independently measured factors
+  and reviewed weights.
+
+Validation on 2026-12-14: full pytest **115 passed, 2 skipped** (three legacy
+collection warnings); compileall passed; both annotation validators passed;
+500 candidates remain unannotated and unadjudicated; the annotation progress
+command passed; frontend tests **3 passed** and the production build passed
+with a large-chunk warning; and
+`git diff --check` passed. A read-only backend health request returned HTTP
+200 but reported MongoDB unavailable, so real Mongo-backed end-to-end ranking
+could not run. Full details are in `MEMBER2_IMPLEMENTATION_REPORT.md`.

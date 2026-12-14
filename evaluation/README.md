@@ -1,5 +1,14 @@
 # Ranking evaluation data
 
+## Current Member 2 integration
+
+The API now authenticates citizen-specific workflows and persists uploaded
+document metadata and versioned application progress. See
+[`API_CONTRACT.md`](API_CONTRACT.md) for bearer authentication, ownership,
+ranking behavior and the required reversible PostgreSQL migration. Real
+quality evaluation remains pending: do not treat machine suggestions or
+unreviewed candidates as relevance labels.
+
 The project does not currently contain genuine team relevance annotations.
 Do not use precomputed_documents.json as an evaluation source: its scheme
 names conflict with MongoDB records. No ranking-quality or model-improvement
@@ -44,6 +53,37 @@ unknown pending review, document trust is unavailable, and completion
 readiness is unknown for synthetic profile scenarios with no citizen progress.
 These statuses prevent the evaluation runner from constructing a fake
 five-factor ablation.
+
+## Practical reviewer workflow
+
+From the repository root:
+
+```bash
+venv/bin/python -m evaluation.annotation_review export-template
+```
+
+Fill `annotation_review_template.csv` in a spreadsheet editor. Make a separate
+copy for each reviewer. Keep retrieval rank/score and machine suggestions in
+their explicitly marked context-only columns; enter human labels only in
+`human_relevance` (0/1/2), `human_eligibility` (eligible/ineligible/unknown),
+`evidence_fields` (source field names separated by semicolons), reviewer ID,
+date and notes. Query IDs/splits are fixed; do not move candidates between
+splits. To record adjudication, fill all three adjudication columns and retain
+the original reviewer label.
+
+Import each completed reviewer copy to a separate review artifact:
+
+```bash
+venv/bin/python -m evaluation.annotation_review import-csv completed_reviewer.csv --output evaluation/reviewer_1_import.jsonl
+venv/bin/python -m evaluation.annotation_review progress evaluation/reviewer_1_import.jsonl
+venv/bin/python -m evaluation.annotation_review disagreements combined_reviewer_imports.jsonl
+```
+
+The importer validates candidate identity, query split, labels, evidence and
+reviewer metadata. It refuses to write directly to `annotations.jsonl`.
+Review and combine human artifacts deliberately before any human decides to
+update the ground-truth file. `annotations.jsonl` remains the only evaluation
+input; machine suggestions and review templates never count as labels.
 
 ## Reproducibility
 
