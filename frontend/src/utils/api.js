@@ -18,6 +18,8 @@ const api = axios.create({
 // Add request interceptor for logging
 api.interceptors.request.use(
   (config) => {
+    const token = sessionStorage.getItem('schemelens.auth-token.v1')
+    if (token) config.headers.Authorization = `Bearer ${token}`
     console.log(`API Request: ${config.method.toUpperCase()} ${config.url}`)
     return config
   },
@@ -32,6 +34,7 @@ api.interceptors.response.use(
     return response
   },
   (error) => {
+    if (error.response?.status === 401) sessionStorage.removeItem('schemelens.auth-token.v1')
     console.error('API Error:', error.response?.data || error.message)
     return Promise.reject(error)
   }

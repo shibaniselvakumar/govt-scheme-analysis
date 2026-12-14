@@ -44,4 +44,4 @@ def test_postgresql_user_route_can_read_without_exposing_real_users():
 
     backend.app.config.update(TESTING=True)
     response = backend.app.test_client().get("/api/users/2147483647")
-    assert response.status_code == 404
+    assert response.status_code == 401

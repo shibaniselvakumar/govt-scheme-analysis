@@ -22,6 +22,9 @@ inputs exist.
 """
 
 import math
+import hashlib
+import json
+import time
 from collections import defaultdict
 
 from .application_burden import compute_application_burden, required_documents_from_agent, submitted_keys_from_agent
@@ -39,6 +42,59 @@ from pymongo import MongoClient
 FIVE_RANKING_FACTORS = (
     "relevance", "profile_alignment", "eligibility", "document_trust", "completion_readiness"
 )
+
+
+def benchmark_ranking(rank_fn, *, warmups: int = 1, repeats: int = 10) -> dict:
+    """Measure a caller-supplied ranking function and check output stability.
+
+    Timings include only the supplied function. The result is descriptive,
+    machine-specific and must not be treated as a quality metric. Unit tests
+    may use synthetic fixtures; real timings require a real caller and inputs.
+    """
+    if isinstance(warmups, bool) or not isinstance(warmups, int) or warmups < 0:
+        raise ValueError("warmups must be a nonnegative integer")
+    if isinstance(repeats, bool) or not isinstance(repeats, int) or repeats < 1:
+        raise ValueError("repeats must be a positive integer")
+    for _ in range(warmups):
+        rank_fn()
+
+    durations_ms = []
+    signatures = []
+    result_count = None
+    for _ in range(repeats):
+        started = time.perf_counter_ns()
+        result = rank_fn()
+        durations_ms.append((time.perf_counter_ns() - started) / 1_000_000)
+        if isinstance(result, (list, tuple)):
+            sequence = list(result)
+            identifiers = [getattr(item, "scheme_id", None) for item in sequence]
+            payload = identifiers if all(isinstance(value, (str, int)) for value in identifiers) else sequence
+            result_count = len(sequence)
+        else:
+            payload = result
+            result_count = None
+        try:
+            encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=lambda value: getattr(value, "__dict__", repr(value)))
+        except (TypeError, ValueError):
+            encoded = repr(payload)
+        signatures.append(hashlib.sha256(encoded.encode("utf-8")).hexdigest())
+
+    ordered = sorted(durations_ms)
+    p95_index = max(0, math.ceil(0.95 * len(ordered)) - 1)
+    return {
+        "repeats": repeats,
+        "warmups": warmups,
+        "result_count": result_count,
+        "latency_ms": {
+            "min": round(ordered[0], 4),
+            "median": round(ordered[len(ordered) // 2], 4),
+            "p95": round(ordered[p95_index], 4),
+            "max": round(ordered[-1], 4),
+        },
+        "output_fingerprint": signatures[0],
+        "reproducible_order": len(set(signatures)) == 1,
+        "interpretation": "Descriptive runtime measurement for the supplied inputs; not ranking-quality evidence.",
+    }
 
 
 def load_sample_schemes(limit: int | None = None) -> list[dict]:

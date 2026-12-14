@@ -51,6 +51,14 @@ export default function SchemeDetailSheet({
 
   const rules = passedRules(scheme)
   const reason = eligibilityReason(scheme)
+  const rankingFactors = [
+    ['relevance', 'Query relevance'],
+    ['profile_alignment', 'Profile alignment'],
+    ['eligibility', 'Eligibility'],
+    ['document_trust', 'Document trust'],
+    ['completion_readiness', 'Completion readiness'],
+  ]
+  const componentScores = scheme.component_scores || {}
   const eligibilityBadge =
     eligibility === 'eligible' ? (
       <Badge tone="success" dot>Matches your profile</Badge>
@@ -139,6 +147,32 @@ export default function SchemeDetailSheet({
                 ))}
               </ul>
             </div>
+          )}
+
+          {Object.keys(componentScores).length > 0 && (
+            <section className="rounded-xl border border-ink-100 bg-surface-tint/60 p-4">
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">Ranking factors</h3>
+              <p className="mt-1 text-[10.5px] text-ink-400">Diagnostic signals only; percentages are not probabilities.</p>
+              <dl className="mt-3 space-y-2">
+                {rankingFactors.map(([key, label]) => {
+                  const factor = componentScores[key] || {}
+                  const status = key === 'eligibility'
+                    ? (factor.status || 'unknown').replace('_', ' ')
+                    : typeof factor.score === 'number'
+                      ? `${Math.round(factor.score * 100)}%`
+                      : 'Unavailable'
+                  return (
+                    <div key={key} className="flex items-start justify-between gap-3 text-[11.5px]">
+                      <dt className="font-medium text-ink-700">{label}</dt>
+                      <dd className="text-right text-ink-600">
+                        <span className="font-semibold capitalize">{status}</span>
+                        {factor.provenance && <span className="mt-0.5 block max-w-[250px] text-[10px] leading-relaxed text-ink-400">{factor.provenance}</span>}
+                      </dd>
+                    </div>
+                  )
+                })}
+              </dl>
+            </section>
           )}
 
           <SECTION title="Overview" icon={Info}>

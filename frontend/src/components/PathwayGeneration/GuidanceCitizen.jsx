@@ -13,6 +13,7 @@ import {
   Search,
 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
+import api from '../../utils/api'
 import Button from '../ui/Button'
 import { Badge } from '../ui/Badge'
 import { Panel } from '../ui/Panel'
@@ -79,6 +80,49 @@ function FailedPlanPanel({ plan }) {
           </div>
         </div>
       </div>
+    </Panel>
+  )
+}
+
+function SavedApplicationProgress({ schemeId, progress }) {
+  const [current, setCurrent] = useState(progress)
+  const [error, setError] = useState('')
+  useEffect(() => setCurrent(progress), [progress])
+  if (!current?.steps?.length) return null
+  const completed = current.steps.filter((step) => step.status === 'completed').length
+  const update = async (step, done) => {
+    setError('')
+    try {
+      const response = await api.put(
+        `/api/schemes/${encodeURIComponent(schemeId)}/application-progress/${encodeURIComponent(step.step_id)}`,
+        { version: current.version, status: done ? 'completed' : 'not_started' },
+      )
+      setCurrent(response.data.progress)
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || 'Progress could not be saved.')
+    }
+  }
+  return (
+    <Panel className="p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-[13px] font-semibold text-ink-900">Your application progress</h2>
+          <p className="text-[11px] text-ink-500">{completed} of {current.steps.length} steps marked complete</p>
+        </div>
+        <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800">
+          {Math.round((completed / current.steps.length) * 100)}%
+        </span>
+      </div>
+      {error && <p role="alert" className="mt-2 text-[11px] text-rose-700">{error}</p>}
+      <ul className="mt-3 space-y-2">
+        {current.steps.map((step) => (
+          <li key={step.step_id} className="flex items-start gap-2 text-[11.5px] text-ink-700">
+            <input type="checkbox" checked={step.status === 'completed'} aria-label={`Mark ${step.label} complete`}
+              onChange={(event) => update(step, event.target.checked)} className="mt-0.5 accent-teal-700" />
+            <span>{step.label}</span>
+          </li>
+        ))}
+      </ul>
     </Panel>
   )
 }
@@ -480,6 +524,7 @@ export default function GuidanceCitizen() {
         {journey ? (
           <div className="space-y-5">
             <JourneyLandscape journey={journey} onSelect={openDestination} />
+            <SavedApplicationProgress schemeId={selectedPlan.scheme_id} progress={selectedPlan.application_progress} />
             <PendingDocumentsPanel journey={journey} />
             <JourneyBasis
               journey={journey}

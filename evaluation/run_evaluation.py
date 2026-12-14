@@ -15,7 +15,7 @@ from pymongo import MongoClient
 from agents.application_burden import compute_application_burden, required_documents_from_agent
 from agents.completion_ranker import ConflictSignal, RankingCandidate, compute_readiness_contribution, rank_schemes
 from agents.document_validation_agent import DocumentValidationAgent
-from agents.ranking_eval import ABLATION_VARIANTS, burden_distribution, ndcg_at_k, precision_at_k, run_five_factor_leave_one_out
+from agents.ranking_eval import ABLATION_VARIANTS, benchmark_ranking, burden_distribution, ndcg_at_k, precision_at_k, run_five_factor_leave_one_out
 from evaluation.validate_annotations import validate_annotation_rows
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +32,7 @@ def _validate_annotations(rows):
     for row in rows:
         if row.get("annotation_status") != "adjudicated" or row.get("adjudication_status") != "resolved":
             continue
-        relevance = row.get("relevance")
+        relevance = (row.get("adjudication") or {}).get("label")
         if relevance not in (0, 1, 2):
             raise ValueError(f"Adjudicated row has invalid relevance: {row}")
         key = (row.get("query_id"), row.get("scheme_id"))
@@ -66,6 +66,34 @@ def main():
     finally:
         client.close()
     doc_agent = DocumentValidationAgent(llm=None)
+    schemes_by_string_id = {str(scheme_id): scheme for scheme_id, scheme in scheme_by_id.items()}
+    benchmark_query_id = sorted(by_query)[0] if by_query else None
+    benchmark_rows = [
+        row for row in by_query.get(benchmark_query_id, [])
+        if row["scheme_id"] in schemes_by_string_id
+    ]
+    burden_lookup = _burden_lookup_factory(doc_agent)
+
+    def benchmark_sample_ranking():
+        candidates = [
+            RankingCandidate(
+                scheme_id=row["scheme_id"],
+                scheme={"scheme_id": row["scheme_id"], **schemes_by_string_id[row["scheme_id"]]},
+                existing_score=float(row["raw_retrieval_score"]),
+            )
+            for row in benchmark_rows
+        ]
+        return rank_schemes(candidates, burden_lookup=burden_lookup)
+
+    ranking_performance = benchmark_ranking(benchmark_sample_ranking, warmups=1, repeats=10) if benchmark_rows else {
+        "status": "unavailable", "reason": "No benchmark query candidates joined to MongoDB scheme records."
+    }
+    ranking_performance.update({
+        "query_id": benchmark_query_id,
+        "candidate_count": len(benchmark_rows),
+        "profile_provenance": "synthetic annotation scenario",
+        "data_provenance": "actual stored retrieval candidate scores and MongoDB scheme rows",
+    })
 
     variants_by_query = {}
     burdens_by_query = {}
@@ -145,6 +173,7 @@ def main():
         "annotation_validation": annotation_validation,
         "queries_with_any_adjudicated_label": len({q for q, _ in labels}),
         "five_factor_leave_one_out": five_factor_ablation,
+        "ranking_performance": ranking_performance,
         "member1_conflicts": "unknown: no Member 1 workflow snapshots supplied to this evaluation run; the adapter exists but there is no authenticated owner context here",
         "registration_status": "unknown unless scheme text states a requirement; no citizen registration store",
         "ablation_variants": variant_summary,

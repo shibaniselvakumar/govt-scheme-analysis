@@ -21,6 +21,9 @@ import { EmptyState } from '../ui/EmptyState'
 import SchemeDetailSheet from '../ui/SchemeDetailSheet'
 import { cx } from '../../lib/cx'
 import { eligibilityReason, passedRules, schemeId, schemeName } from '../../lib/workflow'
+import { eligibilityStatus as getEligibilityStatus } from '../../lib/eligibility'
+import SchemeReadinessSummary from './SchemeReadinessSummary'
+import ReadinessRecommendations from './ReadinessRecommendations'
 
 export default function EligibleSchemesCitizen() {
   const navigate = useNavigate()
@@ -39,6 +42,8 @@ export default function EligibleSchemesCitizen() {
   const [eligible, setEligible] = useState([])
   const [rejected, setRejected] = useState([])
   const [completionRankingStatus, setCompletionRankingStatus] = useState('unavailable')
+  const [completionRanking, setCompletionRanking] = useState([])
+  const [readinessRecommendations, setReadinessRecommendations] = useState([])
   const [selected, setSelected] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -47,15 +52,7 @@ export default function EligibleSchemesCitizen() {
   const [expandedReason, setExpandedReason] = useState(null)
   const fatalError = Boolean(error) && schemes.length === 0 && !loading
 
-  const eligibilityStatus = (scheme) => {
-    const supplied = scheme?.component_scores?.eligibility?.status
-    if (['eligible', 'ineligible', 'unknown'].includes(supplied)) return supplied
-    if (eligible.some((item) => schemeId(item) === schemeId(scheme))) return 'eligible'
-    const hasUnknownRule = Boolean(scheme?.unknown_fields?.length) ||
-      (scheme?.per_rule_results || []).some((rule) => rule?.status === 'UNKNOWN') ||
-      Object.values(scheme?.eligibility_matrix || {}).some((rule) => rule?.status === 'UNKNOWN')
-    return hasUnknownRule ? 'unknown' : 'ineligible'
-  }
+  const eligibilityStatus = (scheme) => getEligibilityStatus(scheme, eligible)
 
   const load = async () => {
     setLoading(true)
@@ -68,6 +65,8 @@ export default function EligibleSchemesCitizen() {
       setEligible(eligibleResults)
       setRejected(rejectedResults)
       setCompletionRankingStatus(response.data.completion_ranking_status || 'unavailable')
+      setCompletionRanking(response.data.completion_ranking || [])
+      setReadinessRecommendations(response.data.readiness_recommendations || [])
       setEligibleSchemes(eligibleResults)
       setEligibilityRun({
         schemes: response.data.top_schemes || [],
@@ -108,6 +107,36 @@ export default function EligibleSchemesCitizen() {
         ? current.filter((item) => schemeId(item) !== id)
         : [...current, scheme],
     )
+  }
+
+  const saveStepStatus = async (scheme, step, status) => {
+    try {
+      const result = await api.put(
+        `/api/schemes/${encodeURIComponent(schemeId(scheme))}/application-progress/${encodeURIComponent(step.step_id)}`,
+        { version: scheme.application_progress.version, status },
+      )
+      const progress = result.data.progress
+      const readiness = progress.total_steps ? progress.completed_steps / progress.total_steps : null
+      setEligible((current) => current.map((item) => schemeId(item) === schemeId(scheme)
+        ? { ...item, application_progress: progress,
+            component_scores: { ...item.component_scores,
+              completion_readiness: { ...item.component_scores?.completion_readiness, score: readiness, status: readiness === null ? 'unavailable' : 'measured' } } }
+        : item))
+      setCompletionRanking((current) => current.map((item) => item.scheme_id === schemeId(scheme)
+        ? { ...item, readiness_score: readiness,
+            extended_score: readiness === null ? item.normalized_suitability : Math.round((0.7 * item.normalized_suitability + 0.3 * readiness) * 10000) / 10000,
+            burden: { ...item.burden, remaining_steps: progress.total_steps - progress.completed_steps },
+            application_progress: progress }
+        : item))
+      setReadinessRecommendations((current) => {
+        const remaining = current.filter((item) => item.scheme_id !== schemeId(scheme))
+        const nextStep = progress.steps.find((item) => item.status !== 'completed')
+        return nextStep ? [...remaining, { scheme_id: schemeId(scheme), description: nextStep.label,
+          action_type: 'complete_application_step', step_id: nextStep.step_id, version: progress.version }] : remaining
+      })
+    } catch (err) {
+      setError(err.response?.data?.error || 'Application progress could not be saved.')
+    }
   }
 
   const continueToEvidence = () => {
@@ -171,9 +200,9 @@ export default function EligibleSchemesCitizen() {
       </div>
 
       <div className="container-page pt-6">
-        {completionRankingStatus !== 'available' && (
+        {completionRankingStatus === 'awaiting_saved_pathways' && (
           <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-900">
-            Personal completion readiness is unavailable until application steps can be linked to a verified citizen account. Eligibility and relevance remain separate assessments.
+            Save a guidance pathway to track application steps. Until then, personal completion readiness stays unknown; eligibility and relevance remain separate assessments.
           </div>
         )}
         {notice && (
@@ -233,6 +262,7 @@ export default function EligibleSchemesCitizen() {
                   action={<Button variant="secondary" size="sm" onClick={() => setTab('rejected')}>Review reasons</Button>}
                 />
               ) : (
+                <>
                 <div className="space-y-3">
                   {eligible.map((scheme) => {
                     const id = schemeId(scheme)
@@ -273,6 +303,25 @@ export default function EligibleSchemesCitizen() {
                               {scheme.description || 'No description is published for this scheme.'}
                             </p>
 
+                            <SchemeReadinessSummary ranking={completionRanking.find((entry) => entry.scheme_id === id)} />
+                            {scheme.application_progress && (
+                              <details className="mt-3 rounded-xl border border-ink-100 bg-surface-tint/40 p-3">
+                                <summary className="cursor-pointer text-[11px] font-semibold text-ink-700">
+                                  Application steps · {scheme.application_progress.completed_steps}/{scheme.application_progress.total_steps} complete
+                                </summary>
+                                <ul className="mt-2 space-y-2">
+                                  {scheme.application_progress.steps.map((step) => (
+                                    <li key={step.step_id} className="flex items-start gap-2 text-[11px] text-ink-600">
+                                      <input type="checkbox" checked={step.status === 'completed'} aria-label={`Mark ${step.label} complete`}
+                                        onChange={(event) => saveStepStatus(scheme, step, event.target.checked ? 'completed' : 'not_started')}
+                                        className="mt-0.5 accent-teal-700" />
+                                      <span>{step.label}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </details>
+                            )}
+
                             {rules.length > 0 && (
                               <details className="group mt-3">
                                 <summary className="flex w-full cursor-pointer list-none items-center gap-1.5 text-[11.5px] font-semibold text-primary-700">
@@ -302,6 +351,13 @@ export default function EligibleSchemesCitizen() {
                     )
                   })}
                 </div>
+                {readinessRecommendations.length > 0 && (
+                  <div className="mt-5">
+                    <ReadinessRecommendations recommendations={readinessRecommendations}
+                      schemesById={Object.fromEntries(eligible.map((item) => [schemeId(item), schemeName(item)]))} />
+                  </div>
+                )}
+                </>
               )
             ) : rejected.length === 0 ? (
               <EmptyState
